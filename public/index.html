@@ -10,23 +10,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="/style.css?v=17">
+<link rel="stylesheet" href="/style.css?v=18">
 <script type="importmap">
 { "imports": { "three": "/vendor/three/build/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
 </script>
 </head>
 <body>
 
-<!-- ═══════════ سیارهٔ انرژی سه‌بعدی (سمت چپ) ═══════════ -->
-<section class="planet-stage" id="planet-stage" aria-hidden="true">
-  <canvas id="planet-canvas"></canvas>
-  <div class="planet-vignette"></div>
-  <div class="planet-hud">
-    <span class="planet-hud-dot"></span>
-    <span class="planet-hud-title">NOVA ENERGY CORE</span>
-    <span class="planet-hud-state"></span>
-  </div>
-</section>
 <div class="grain" aria-hidden="true"></div>
 
 <!-- ═══════════ صفحه ورود ═══════════ -->
@@ -97,7 +87,6 @@
 
 <!-- ═══════════ اپلیکیشن اصلی ═══════════ -->
 <section id="view-app" class="view" hidden>
-  <div class="app-panel" id="app-panel">
   <header class="topbar">
     <div class="topbar-brand">
       <div class="topbar-logo-wrap">
@@ -378,7 +367,6 @@
       </div>
     </div>
   </aside>
-  </div><!-- /.app-panel -->
 
   <!-- ═══════════ دربارهٔ NOVA ═══════════ -->
   <div class="about-modal" id="about-modal" hidden>
@@ -446,10 +434,9 @@
   </div>
 </section>
 
-<script src="/nova-fx.js?v=14"></script>
-<script src="/nova-cursor.js?v=2"></script>
-<script src="/app.js?v=14"></script>
-<script type="module" src="/nova-planet.js?v=1"></script>
+<script src="/nova-fx.js?v=15"></script>
+<script src="/nova-cursor.js?v=3"></script>
+<script src="/app.js?v=15"></script>
 <script type="module" src="/nova-album.js?v=11"></script>
 </body>
 </html>

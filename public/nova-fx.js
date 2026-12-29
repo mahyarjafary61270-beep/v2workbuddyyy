@@ -77,8 +77,7 @@
     if (hex === state.accent) return;
     state.accent = hex;
     document.documentElement.style.setProperty('--accent', hex);
-    const planet = window.NovaPlanet || window.NovaBG;
-    if (planet && planet.setAccent) planet.setAccent(hex);
+    if (window.NovaBG && window.NovaBG.setAccent) window.NovaBG.setAccent(hex);
     if (window.NovaAlbum && window.NovaAlbum.setAccent) window.NovaAlbum.setAccent(hex);
     emit('nova:accent', hex);
   }
@@ -130,13 +129,10 @@
 
     const hasSong = !!d.title && d.title !== NO_TRACK;
     const playing = hasSong && d.paused === false;
-    // let the energy planet follow the track (re-opens the live audio tap on every new song)
-    const planet = window.NovaPlanet || window.NovaBG;
-    if (planet && planet.setTrack) planet.setTrack(d.trackKey || '');
     if (state.playing !== playing) {
       state.playing = playing;
       document.body.classList.toggle('is-playing', playing);
-      if (planet && planet.setPlaying) planet.setPlaying(playing);
+      if (window.NovaBG && window.NovaBG.setPlaying) window.NovaBG.setPlaying(playing);
       emit('nova:playing', playing);
     }
 

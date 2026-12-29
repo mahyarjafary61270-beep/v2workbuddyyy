@@ -27,6 +27,16 @@ const ICON = {
   repeatOne: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 12V9a3 3 0 0 1 3-3h14"/><path d="M7 21.5 3.5 18 7 14.5"/><path d="M20.5 12v3a3 3 0 0 1-3 3h-14"/><path d="M11.2 10.6 12.6 9.6V14" stroke-width="2"/></svg>',
 };
 
+// Only touch the DOM when the generated markup actually changed. Without this the
+// 3s state refresh would rebuild lists/cards constantly (killing hover states,
+// 3D tilt and entrance animations, and wasting layout work).
+function setHTML(el, html) {
+  if (!el || el._novaHtml === html) return false;
+  el._novaHtml = html;
+  el.innerHTML = html;
+  return true;
+}
+
 async function api(path, opts = {}) {
   const res = await fetch('/api' + path, {
     headers: { 'Content-Type': 'application/json' },
@@ -217,28 +227,45 @@ function renderPlayer() {
   const title = (cur.source === 'radio' && cur.liveTitle) ? cur.liveTitle : (s.title || s.Title || cur.title || '');
   $('#np-title').textContent = title ? title : 'چیزی در حال پخش نیست';
   $('#np-artist').textContent = cur.artist || '';
-  $('#np-cover').src = coverOf(cur);
+  const coverEl = $('#np-cover');
+  const coverUrl = coverOf(cur);
+  if (coverEl.getAttribute('src') !== coverUrl) coverEl.src = coverUrl;
   const paused = s.paused !== undefined ? s.paused : s.Paused;
-  $('#ctl-pause').innerHTML = paused ? ICON.play : ICON.pause;
+  const pauseBtn = $('#ctl-pause');
+  const pauseIcon = paused ? 'play' : 'pause';
+  if (pauseBtn.dataset.icon !== pauseIcon) {
+    pauseBtn.dataset.icon = pauseIcon;
+    pauseBtn.innerHTML = paused ? ICON.play : ICON.pause;
+  }
   const pos0 = parseDur(s.position != null ? s.position : s.Position);
   const len = parseDur(s.length != null ? s.length : s.Length);
   const elapsed = paused ? pos0 : pos0 + (Date.now() - S.songAt) / 1000;
-  $('#np-pos').textContent = faTime(elapsed);
-  $('#np-len').textContent = faTime(len);
+  const posText = faTime(elapsed);
+  const lenText = faTime(len);
+  $('#np-pos').textContent = posText;
+  $('#np-len').textContent = lenText;
   $('#np-bar').style.width = len > 0 ? Math.min(100, (elapsed / len) * 100) + '%' : '0%';
   const p = st.player || {};
   $('#ctl-shuffle').classList.toggle('active', !!p.shuffle);
   const rep = $('#ctl-repeat');
   rep.classList.toggle('active', p.repeat && p.repeat !== 'off');
-  rep.innerHTML = p.repeat === 'one' ? ICON.repeatOne : ICON.repeatAll;
+  const repIcon = p.repeat === 'one' ? 'one' : 'all';
+  if (rep.dataset.icon !== repIcon) {
+    rep.dataset.icon = repIcon;
+    rep.innerHTML = p.repeat === 'one' ? ICON.repeatOne : ICON.repeatAll;
+  }
+  if (!volumeDrag) {
+    const vv = $('#ctl-volume').value;
+    $('#ctl-volume-val').textContent = fa(vv);
+  }
   if (window.NovaFX) {
     window.NovaFX.onPlayer({
       title: title,
       artist: cur.artist || '',
-      cover: $('#np-cover').getAttribute('src') || '/assets/logo.png',
+      cover: coverUrl,
       paused: paused !== false,
-      pos: faTime(elapsed),
-      len: faTime(len),
+      pos: posText,
+      len: lenText,
       frac: len > 0 ? elapsed / len : 0,
       shuffle: !!p.shuffle,
       repeat: p.repeat || 'off',
@@ -287,8 +314,8 @@ function renderQueue() {
   const q = st.queue || [];
   $('#queue-count').textContent = fa(q.length);
   const ul = $('#queue-list');
-  if (!q.length) { ul.innerHTML = '<li class="empty">صف خالی است — از تب جستجو یا چت بات پرش کن</li>'; return; }
-  ul.innerHTML = q.map((it, i) => `
+  if (!q.length) { setHTML(ul, '<li class="empty">صف خالی است — از تب جستجو یا چت بات پرش کن</li>'); return; }
+  setHTML(ul, q.map((it, i) => `
     <li>
       <span class="idx">${fa(i + 1)}</span>
       <img src="${esc(coverOf(it))}" onerror="this.src='/assets/logo.png'">
@@ -299,7 +326,7 @@ function renderQueue() {
         <button class="btn btn-ghost btn-xs" data-qdown="${i}" title="پایین">↓</button>
         <button class="btn btn-ghost btn-xs" data-qdel="${i}" title="حذف">✕</button>
       </div>
-    </li>`).join('');
+    </li>`).join(''));
 }
 $('#queue-list').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
@@ -328,22 +355,22 @@ function renderListeners() {
   if (!st) return;
   const ul = $('#listener-list');
   const list = st.listeners || [];
-  ul.innerHTML = list.length
+  setHTML(ul, list.length
     ? list.map((c) => `<li>${esc(c.name || '؟')}</li>`).join('')
-    : '<li class="empty">کسی در کانال بات نیست</li>';
+    : '<li class="empty">کسی در کانال بات نیست</li>');
 }
 function renderStats() {
   const stats = (S.state && S.state.stats) || {};
   const bySrc = stats.bySource || {};
   const top = Object.entries(stats.byTrack || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  $('#stats-box').innerHTML = `
+  setHTML($('#stats-box'), `
     <dt>کل پخش‌ها</dt><dd>${fa(stats.plays || 0)}</dd>
     <dt>یوتیوب</dt><dd>${fa(bySrc.youtube || 0)}</dd>
     <dt>ساندکلاد</dt><dd>${fa(bySrc.soundcloud || 0)}</dd>
     <dt>اسپاتیفای</dt><dd>${fa(bySrc.spotify || 0)}</dd>
     <dt>رادیو</dt><dd>${fa(bySrc.radio || 0)}</dd>
     ${top.length ? '<dt>محبوب‌ها</dt><dd>' + esc(top.map(([t, n]) => t + ' ×' + fa(n)).join('، ')) + '</dd>' : ''}
-  `;
+  `);
 }
 
 /* ── console ── */
@@ -362,9 +389,13 @@ async function loadLogs() {
     const j = await api('/logs');
     const c = $('#console');
     c.innerHTML = '';
+    c._novaHtml = null;
     for (const l of (j.engine || []).slice(-200)) {
       const div = document.createElement('div');
-      div.textContent = l.line;
+      const line = l && l.line != null ? String(l.line) : String(l);
+      if (/error|fail|exception/i.test(line)) div.className = 'err';
+      else if (/warn/i.test(line)) div.className = 'warn';
+      div.textContent = line;
       c.appendChild(div);
     }
     c.scrollTop = c.scrollHeight;
@@ -403,7 +434,7 @@ async function doSearch(q) {
   const statusEl = $('#search-status');
   statusEl.hidden = false;
   statusEl.textContent = 'در حال جستجو…';
-  $('#search-results').innerHTML = '';
+  setHTML($('#search-results'), '');
   try {
     const j = await api('/search?tab=' + encodeURIComponent(S.searchTab) + '&q=' + encodeURIComponent(q));
     S.searchResults = j.results || [];
@@ -427,10 +458,10 @@ function renderSearchResults() {
   const box = $('#search-results');
   const arr = sortedResults();
   if (!arr.length) {
-    box.innerHTML = '<p class="empty" style="grid-column:1/-1">نتیجه‌ای نیست — عبارت دیگری را امتحان کن.</p>';
+    setHTML(box, '<p class="empty" style="grid-column:1/-1">نتیجه‌ای نیست — عبارت دیگری را امتحان کن.</p>');
     return;
   }
-  box.innerHTML = arr.map((r, i) => {
+  setHTML(box, arr.map((r, i) => {
     const dur = r.duration ? (r.duration > 10000 ? faTime(r.duration / 1000) : faTime(r.duration)) : '';
     const views = r.views ? fa(Number(r.views).toLocaleString('en-US').replace(/,/g, '،')) : '';
     return `
@@ -453,7 +484,7 @@ function renderSearchResults() {
         <button class="btn btn-ghost btn-xs" data-like="${i}">❤️</button>
       </div>
     </div>`;
-  }).join('');
+  }).join(''));
 }
 
 $('#search-results').addEventListener('click', (e) => {
@@ -565,14 +596,20 @@ function renderRadios() {
   const radios = st.radios || [];
   const def = radios.filter((r) => !r.custom);
   const cus = radios.filter((r) => r.custom);
-  $('#radio-grid').innerHTML = def.map((r) => radioCard(r)).join('');
-  $('#radio-custom-grid').innerHTML = cus.length
+  const defGrid = $('#radio-grid');
+  const cusGrid = $('#radio-custom-grid');
+  const defChanged = setHTML(defGrid, def.map((r) => radioCard(r)).join(''));
+  const cusChanged = setHTML(cusGrid, cus.length
     ? cus.map((r) => radioCard(r)).join('')
-    : '<p class="empty" style="grid-column:1/-1">هنوز رادیوی شخصی اضافه نکردی.</p>';
+    : '<p class="empty" style="grid-column:1/-1">هنوز رادیوی شخصی اضافه نکردی.</p>');
+  // entrance animation only for the very first render, not on every live-title refresh
+  if (defChanged) defGrid.dataset.ready = '1';
+  if (cusChanged) cusGrid.dataset.ready = '1';
 }
 function radioCard(r) {
   const meta = S.radioMeta[r.id] || {};
-  const playing = S.state && S.state.song && (S.state.song.id === 'radio:' + r.id || S.state.lastRadioId === r.id);
+  const cur = S.state && S.state.song;
+  const playing = !!cur && cur.source === 'radio' && cur.id === 'radio:' + r.id;
   const listeners = playing && S.state.listeners ? S.state.listeners.length : null;
   return `
   <div class="radio-card ${playing ? 'playing' : ''}" data-radio="${r.id}">
@@ -615,13 +652,18 @@ async function radioClick(e) {
 }
 function startRadioMeta() {
   stopRadioMeta();
+  let lastKey = '';
   const fetchMeta = async () => {
     const st = S.state;
     if (!st) return;
     const ids = (st.radios || []).map((r) => r.id).join(',');
     try {
       const j = await api('/radio/meta?ids=' + ids);
-      S.radioMeta = j.meta || {};
+      const meta = j.meta || {};
+      const key = JSON.stringify(meta);
+      if (key === lastKey) return; // nothing changed → don't rebuild the cards
+      lastKey = key;
+      S.radioMeta = meta;
       renderRadios();
     } catch {}
   };
@@ -646,14 +688,14 @@ function renderPlaylists() {
   const st = S.state;
   if (!st) return;
   const pls = st.playlists || [];
-  $('#pl-list').innerHTML = pls.length
+  setHTML($('#pl-list'), pls.length
     ? pls.map((p) => `<li data-pl="${p.id}" class="${S.activePlaylist === p.id ? 'active' : ''}">
         <span class="grow pl-list-name">${esc(p.name)}</span>
         <span class="sub">${fa((p.items || []).length)} آهنگ</span>
         <button class="btn btn-ghost btn-xs" data-plplay="${p.id}">▶</button>
         <button class="btn btn-ghost btn-xs" data-pldel="${p.id}">✕</button>
       </li>`).join('')
-    : '<li class="empty">پلی‌لیستی نداری — یکی بساز</li>';
+    : '<li class="empty">پلی‌لیستی نداری — یکی بساز</li>');
   renderPlaylistDetail();
 }
 function renderPlaylistDetail() {
@@ -661,9 +703,10 @@ function renderPlaylistDetail() {
   $('#pl-detail-title').textContent = pl ? '📋 ' + pl.name : 'یک پلی‌لیست را انتخاب کن';
   $('#pl-add-row').hidden = !pl;
   const ul = $('#pl-items');
-  if (!pl) { ul.innerHTML = ''; return; }
-  ul.innerHTML = pl.items.length
-    ? pl.items.map((it, i) => `
+  if (!pl) { setHTML(ul, ''); return; }
+  const items = Array.isArray(pl.items) ? pl.items : [];
+  setHTML(ul, items.length
+    ? items.map((it, i) => `
       <li>
         <span class="idx">${fa(i + 1)}</span>
         <img src="${esc(coverOf(it))}" onerror="this.src='/assets/logo.png'">
@@ -674,7 +717,7 @@ function renderPlaylistDetail() {
           <button class="btn btn-ghost btn-xs" data-itdel="${i}">✕</button>
         </div>
       </li>`).join('')
-    : '<li class="empty">خالی است — از تب جستجو یا ایمپورت اسپاتیفای پرش کن</li>';
+    : '<li class="empty">خالی است — از تب جستجو یا ایمپورت اسپاتیفای پرش کن</li>');
 }
 $('#pl-list').addEventListener('click', async (e) => {
   const play = e.target.closest('[data-plplay]');
@@ -747,7 +790,7 @@ $('#pl-import').addEventListener('click', async () => {
 function renderLikes() {
   const likes = (S.state && S.state.likes) || [];
   const ul = $('#like-list');
-  ul.innerHTML = likes.length
+  setHTML(ul, likes.length
     ? likes.map((it) => `
       <li>
         <img src="${esc(coverOf(it))}" onerror="this.src='/assets/logo.png'">
@@ -757,7 +800,7 @@ function renderLikes() {
           <button class="btn btn-ghost btn-xs" data-lkdel="${esc(it.id)}">✕</button>
         </div>
       </li>`).join('')
-    : '<li class="empty">هنوز چیزی لایک نکردی ❤️</li>';
+    : '<li class="empty">هنوز چیزی لایک نکردی ❤️</li>');
 }
 $('#like-list').addEventListener('click', async (e) => {
   const play = e.target.closest('[data-lkplay]');

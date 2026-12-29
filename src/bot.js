@@ -72,6 +72,21 @@ function parseTime(str) {
 
 function isUrl(s) { return /^(https?:\/\/|www\.)\S+$/i.test(s); }
 
+// normalize "www.x.com/a" → "https://www.x.com/a" and derive a readable title from a link
+function normalizeUrl(s) {
+	const u = String(s || '').trim();
+	if (/^www\./i.test(u)) return 'https://' + u;
+	return u;
+}
+function urlTitle(u) {
+	try {
+		const last = String(u).split('?')[0].split('#')[0].split('/').filter(Boolean).pop() || String(u);
+		return decodeURIComponent(last).replace(/\.(mp3|m4a|ogg|opus|wav|flac|aac|webm|mp4)$/i, '').slice(0, 120) || String(u).slice(0, 120);
+	} catch {
+		return String(u).slice(0, 120);
+	}
+}
+
 class NovaBot {
 	constructor(store, engine, broadcast, log) {
 		this.store = store;
@@ -116,9 +131,13 @@ class NovaBot {
 	// ── playback core ──────────────────────────────────────────────
 	async playNow(item, replyTo) {
 		try {
-			await this.engine.use('play', item.url);
+			// Mark the switch BEFORE calling the engine: switching tracks makes the engine
+			// emit a "song_stop" for the old resource while the play request is still in
+			// flight — without this the stop handler would think the song ended and advance
+			// the queue on its own (double play / wrong track).
 			this.lastPlayCmd = Date.now();
 			this.stopRequested = false;
+			await this.engine.use('play', item.url);
 			this.state.current = item;
 			this.trackStats(item);
 			this.broadcast({ type: 'song' });
@@ -137,6 +156,7 @@ class NovaBot {
 			const playable = await media.resolveItem(item);
 			await this.playNow({ ...item, url: playable.url, title: item.title || playable.title, cover: item.cover || playable.cover }, replyTo);
 		} catch (e) {
+			this.log('resolve failed for «' + (item.title || item.id || '?') + '»: ' + e.message);
 			if (replyTo) await this.reply(replyTo.target, replyTo.clid, FA.notFound(item.title || ''));
 		} finally {
 			this.resolving.delete(key);
@@ -144,11 +164,14 @@ class NovaBot {
 	}
 
 	trackStats(item) {
-		const st = this.store.get('stats');
+		const st = this.store.get('stats') || {};
 		st.plays = (st.plays || 0) + 1;
+		if (!st.bySource) st.bySource = {};
+		if (!st.byTrack) st.byTrack = {};
+		if (!st.byRadio) st.byRadio = {};
 		const src = item.source || 'url';
 		st.bySource[src] = (st.bySource[src] || 0) + 1;
-		const tk = item.title || 'unknown';
+		const tk = String(item.title || 'unknown').slice(0, 120);
 		st.byTrack[tk] = (st.byTrack[tk] || 0) + 1;
 		if (this.state.lastRadioId && item.source === 'radio') {
 			st.byRadio[this.state.lastRadioId] = (st.byRadio[this.state.lastRadioId] || 0) + 1;
@@ -158,15 +181,32 @@ class NovaBot {
 
 	// ── queue ──────────────────────────────────────────────────────
 	enqueue(item) {
+		if (!item || (!item.title && !item.url)) return;
 		const q = this.store.get('queue');
-		q.push({ id: item.id || ('q:' + crypto.randomBytes(4).toString('hex')), title: item.title, artist: item.artist || '', url: item.url || null, source: item.source || 'url', cover: item.cover || null, duration: item.duration || null });
+		q.push({
+			id: item.id || ('q:' + crypto.randomBytes(4).toString('hex')),
+			title: String(item.title || urlTitle(item.url)).slice(0, 200),
+			artist: item.artist || '',
+			url: item.url || null,
+			source: item.source || 'url',
+			cover: item.cover || null,
+			duration: item.duration || null,
+		});
 		this.store.save();
 		this.broadcast({ type: 'queue' });
 	}
 
 	async advance() {
 		const q = this.store.get('queue');
-		if (!q.length) { this.state.current = null; this.broadcast({ type: 'song' }); return; }
+		if (!q.length) {
+			// nothing left to play — make sure the engine actually stops (pressing
+			// "next" on an empty queue used to leave the old track running)
+			this.state.current = null;
+			this.stopRequested = true;
+			try { await this.engine.use('stop'); } catch {}
+			this.broadcast({ type: 'song' });
+			return;
+		}
 		const player = this.store.get('player');
 		let idx = 0;
 		if (player.shuffle && q.length > 1) idx = crypto.randomInt(q.length);
@@ -237,7 +277,7 @@ class NovaBot {
 
 	// ── chat command dispatch ──────────────────────────────────────
 	async handleChat(m) {
-		const text = (m.msg || '').trim();
+		const text = String((m && m.msg) || '').trim();
 		if (!text.startsWith('!')) return;
 		const sp = text.indexOf(' ');
 		const cmd = (sp < 0 ? text.slice(1) : text.slice(1, sp)).toLowerCase();
@@ -297,10 +337,11 @@ class NovaBot {
 	async cmdPlay(arg, who) {
 		if (!arg) return await this.reply(who.target, who.clid, FA.needLink);
 		if (!isUrl(arg)) return await this.reply(who.target, who.clid, FA.playHint);
-		const sp = media.parseSpotifyLink(arg);
+		const url = normalizeUrl(arg);
+		const sp = media.parseSpotifyLink(url);
 		if (sp) {
 			await this.reply(who.target, who.clid, '🛰 در حال آماده‌سازی اسپاتیفای…');
-			const res = await media.spotifyResource(arg);
+			const res = await media.spotifyResource(url);
 			if (!res || !res.items || !res.items.length) return await this.reply(who.target, who.clid, FA.notFound(res && res.title ? res.title : arg));
 			if (res.items.length === 1) return await this.resolveAndPlay(res.items[0], who);
 			// playlist/album: play first, queue the rest
@@ -310,7 +351,7 @@ class NovaBot {
 			await this.reply(who.target, who.clid, '📻 «' + res.title + '» با ' + res.items.length + ' آهنگ شروع شد و بقیه در صف هستند.');
 			return;
 		}
-		await this.playNow({ id: 'url:' + arg, title: 'لینک', artist: '', url: arg, source: 'url' }, null);
+		await this.playNow({ id: 'url:' + url, title: urlTitle(url), artist: '', url, source: 'url' }, who);
 	}
 
 	async cmdSoundCloud(arg, who) {
@@ -336,7 +377,6 @@ class NovaBot {
 		const radio = findRadio(arg, this.store);
 		if (!radio) return await this.reply(who.target, who.clid, FA.radioNotFound(arg));
 		this.state.lastRadioId = radio.id;
-		this.state.current = { id: 'radio:' + radio.id, title: radio.name, artist: 'رادیو', url: radio.url, source: 'radio', cover: null };
 		await this.playNow({ id: 'radio:' + radio.id, title: radio.name, artist: 'رادیو', url: radio.url, source: 'radio', cover: null }, null);
 		await this.reply(who.target, who.clid, FA.radioPlaying(radio.name));
 	}
@@ -389,7 +429,7 @@ class NovaBot {
 		this.store.set('player.volume', v);
 		await this.engine.use('volume', String(v));
 		await this.reply(who.target, who.clid, FA.volumeSet(v));
-		this.broadcast({ type: 'player' });
+		this.broadcast({ type: 'player', volume: v });
 	}
 
 	async togglePause(who) {

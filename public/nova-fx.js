@@ -91,12 +91,15 @@
     const title = d.title || NO_TRACK;
     setText($('#dock-title'), title);
     // cinematic title swap in the hero card whenever the track changes
-    const heroTitle = $('#np-title');
-    if (heroTitle && heroTitle.textContent !== title) {
-      heroTitle.textContent = title;
-      heroTitle.classList.remove('title-swap');
-      void heroTitle.offsetWidth;
-      heroTitle.classList.add('title-swap');
+    if (state.title !== title) {
+      state.title = title;
+      const heroTitle = $('#np-title');
+      if (heroTitle) {
+        if (heroTitle.textContent !== title) heroTitle.textContent = title;
+        heroTitle.classList.remove('title-swap');
+        void heroTitle.offsetWidth;
+        heroTitle.classList.add('title-swap');
+      }
     }
     setText($('#dock-artist'), d.artist || '');
     setText($('#dock-pos'), d.pos || '0:00');

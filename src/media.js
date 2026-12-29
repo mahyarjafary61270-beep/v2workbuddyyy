@@ -57,7 +57,9 @@ function mapEntry(e, source) {
 // search: mode 'youtube' | 'soundcloud'
 async function search(query, mode, n = 12) {
 	const prefix = mode === 'soundcloud' ? 'scsearch' : 'ytsearch';
-	const data = await ytDlpJson(['-J', '--flat-playlist', '--no-warnings', prefix + n + ':' + query]);
+	const q = String(query || '').replace(/[\r\n\t]+/g, ' ').trim();
+	if (!q) return [];
+	const data = await ytDlpJson(['-J', '--flat-playlist', '--no-warnings', prefix + n + ':' + q]);
 	const entries = Array.isArray(data) ? data : (data.entries || []);
 	return entries.map((e) => mapEntry(e, mode === 'soundcloud' ? 'soundcloud' : 'youtube')).filter(Boolean);
 }
@@ -77,7 +79,8 @@ async function spotifyToken() {
 	const j = await res.json();
 	if (!j.accessToken) throw new Error('spotify token missing');
 	spToken = j.accessToken;
-	spTokenExp = Date.now() + 45 * 60 * 1000;
+	const ttl = Number(j.accessTokenExpirationTimestampMs);
+	spTokenExp = ttl && ttl > Date.now() ? Math.min(ttl, Date.now() + 50 * 60 * 1000) - 30000 : Date.now() + 45 * 60 * 1000;
 	return spToken;
 }
 
@@ -224,16 +227,29 @@ function icyMeta(url, timeoutMs = 5000) {
 					return finish({ station, title: t });
 				}
 				let buf = Buffer.alloc(0);
+				let blocks = 0;
 				res.on('data', (chunk) => {
+					if (done) return;
 					buf = Buffer.concat([buf, chunk]);
-					if (buf.length < metaint + 1) return;
-					const metaLen = buf[metaint] * 16;
-					if (buf.length < metaint + 1 + metaLen) return;
-					const meta = buf.slice(metaint + 1, metaint + 1 + metaLen).toString('utf8');
-					const m = /StreamTitle='([^']*)'/.exec(meta);
-					clearTimeout(timer);
-					finish({ station, title: m ? m[1] : null });
+					// ICY blocks repeat every metaint bytes; an empty block (len 0) just means
+					// "no metadata this round" — keep reading a few blocks before giving up.
+					while (buf.length >= metaint + 1) {
+						const metaLen = buf[metaint] * 16;
+						if (buf.length < metaint + 1 + metaLen) break;
+						const meta = buf.slice(metaint + 1, metaint + 1 + metaLen).toString('utf8');
+						buf = buf.slice(metaint + 1 + metaLen);
+						const m = /StreamTitle='([^']*)'/.exec(meta);
+						if (m && m[1] && m[1].trim()) {
+							clearTimeout(timer);
+							return finish({ station, title: m[1].trim() });
+						}
+						if (++blocks >= 5) {
+							clearTimeout(timer);
+							return finish({ station, title: null });
+						}
+					}
 				});
+				res.on('end', () => { clearTimeout(timer); finish({ station, title: null }); });
 				res.on('error', () => { clearTimeout(timer); finish(null); });
 			});
 			req.on('error', () => { clearTimeout(timer); finish(null); });

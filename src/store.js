@@ -38,7 +38,11 @@ class Store {
 		try {
 			const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
 			return this._merge(structuredCloneSafe(DEFAULTS), raw);
-		} catch {
+		} catch (e) {
+			// keep a copy of a corrupt data file instead of silently overwriting it
+			if (e && e.code !== 'ENOENT' && fs.existsSync(this.file)) {
+				try { fs.copyFileSync(this.file, this.file + '.corrupt-' + Date.now()); } catch {}
+			}
 			return structuredCloneSafe(DEFAULTS);
 		}
 	}

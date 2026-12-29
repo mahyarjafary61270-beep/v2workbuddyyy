@@ -25,6 +25,7 @@ class Engine {
 		this.status = { engine: 'stopped', bot: 'offline', server: null, startedAt: null };
 		this._pluginLoaded = false;
 		this._pluginRetryAt = 0;
+		this._restarting = false;
 	}
 
 	get root() { return path.join(this.store.dir, 'ts3ab'); }
@@ -129,6 +130,7 @@ class Engine {
 	}
 
 	spawnProc() {
+		if (this.proc) return; // never run two engines at once
 		if (!fs.existsSync(ENGINE_BIN)) {
 			this.status.engine = 'missing';
 			this.log('TS3AudioBot binary not found at ' + ENGINE_BIN + ' — engine disabled (UI-only mode)');
@@ -194,21 +196,34 @@ class Engine {
 
 	restartNow() {
 		this.backoff = 2000;
-		if (this.proc) {
-			this.desiredUp = false; // avoid auto-restart from exit handler
-			try { this.proc.kill('SIGINT'); } catch {}
-			setTimeout(() => { try { if (this.proc) this.proc.kill('SIGKILL'); } catch {} }, 3000);
-			const wait = setInterval(() => {
-				if (!this.proc) { clearInterval(wait); this.desiredUp = true; this.spawnProc(); }
-			}, 250);
-			setTimeout(() => { clearInterval(wait); if (this.desiredUp && !this.proc) { this.desiredUp = true; this.spawnProc(); } }, 5000);
-		} else {
+		if (this.restartTimer) { clearTimeout(this.restartTimer); this.restartTimer = null; }
+		const proc = this.proc;
+		if (!proc) { this.desiredUp = true; this.spawnProc(); return; }
+		if (this._restarting) return;
+		this._restarting = true;
+		this.desiredUp = false; // suppress auto-restart from the exit handler
+		const finish = () => {
+			if (!this._restarting) return;
+			this._restarting = false;
+			this.desiredUp = true;
 			this.spawnProc();
-		}
+		};
+		try { proc.kill('SIGINT'); } catch {}
+		const killTimer = setTimeout(() => { try { proc.kill('SIGKILL'); } catch {} }, 2500);
+		proc.once('exit', () => {
+			clearTimeout(killTimer);
+			// let the supervisor's own exit handler reset this.proc first
+			setTimeout(finish, 150);
+		});
+		// safety net: if the exit event never arrives, don't stay stuck
+		setTimeout(() => {
+			if (this._restarting && !this.proc) { clearTimeout(killTimer); finish(); }
+		}, 6000);
 	}
 
 	stop() {
 		this.desiredUp = false;
+		if (this.restartTimer) { clearTimeout(this.restartTimer); this.restartTimer = null; }
 		if (this.proc) { try { this.proc.kill('SIGINT'); } catch {} }
 	}
 
@@ -256,7 +271,7 @@ class Engine {
 		if (b) {
 			const names = ['offline', 'connecting', 'connected'];
 			const st = (b.Status !== undefined) ? b.Status : b.status;
-			this.status.bot = names[st] || String(st).toLowerCase();
+			if (st !== undefined && st !== null) this.status.bot = names[st] || String(st).toLowerCase();
 			this.status.server = b.Server || b.server || null;
 			this.ensureRelayPlugin();
 		}
@@ -293,7 +308,8 @@ class Engine {
 		try {
 			const v = await this.use('volume');
 			const val = (v && v.value !== undefined) ? v.value : v;
-			return Number(val);
+			const n = Number(val);
+			return Number.isFinite(n) ? n : null;
 		} catch { return null; }
 	}
 }

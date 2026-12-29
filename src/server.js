@@ -24,7 +24,7 @@ const sseClients = new Set();
 function broadcast(event) {
 	const data = 'data: ' + JSON.stringify(event) + '\n\n';
 	for (const res of sseClients) {
-		try { res.write(data); } catch {}
+		try { res.write(data); } catch { sseClients.delete(res); }
 	}
 }
 
@@ -69,6 +69,7 @@ async function pollEngine() {
 	} catch {}
 }
 setInterval(pollEngine, 3000);
+setTimeout(pollEngine, 1500);
 
 // ── express app ────────────────────────────────────────────────────
 const app = express();
@@ -77,6 +78,8 @@ app.disable('x-powered-by');
 const { parseCookies } = require('./routes');
 const api = express.Router();
 api.use(buildRoutes({ store, engine, bot, sessions, log, broadcast, chatLog }));
+// unknown API routes must answer JSON (not the SPA's index.html)
+api.use((req, res) => res.status(404).json({ error: 'not_found' }));
 
 app.use('/api', api);
 
@@ -103,8 +106,16 @@ app.get('*', (req, res) => res.sendFile(path.join(PUBLIC, 'index.html')));
 
 // error guard
 app.use((err, req, res, next) => {
-	log('http error: ' + err.message);
-	if (!res.headersSent) res.status(500).json({ error: 'internal' });
+	if (res.headersSent) return next(err);
+	// malformed JSON body → 400 instead of a noisy 500
+	if (err && (err.type === 'entity.parse.failed' || err instanceof SyntaxError)) {
+		return res.status(400).json({ error: 'bad_json' });
+	}
+	if (err && err.type === 'entity.too.large') {
+		return res.status(413).json({ error: 'too_large' });
+	}
+	log('http error: ' + (err && err.message));
+	res.status(500).json({ error: 'internal' });
 });
 
 app.listen(PORT, () => {
@@ -130,10 +141,3 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
 		process.exit(0);
 	});
 }
-
-// keep the setup code visible in logs until claimed
-(function announceSetup() {
-	if (store.get('setupDone')) return;
-	const code = process.env.NOVA_SETUP_CODE || ('(random — generated on first request, see below)');
-	log('SETUP: کد فعال‌سازی: ' + code);
-})();

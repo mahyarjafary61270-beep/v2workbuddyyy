@@ -544,6 +544,7 @@ input[type=range]::-moz-range-track { background: transparent; }
 .radio-card:nth-child(3) { animation-delay: .1s; } .radio-card:nth-child(4) { animation-delay: .14s; }
 .radio-card:nth-child(5) { animation-delay: .18s; } .radio-card:nth-child(6) { animation-delay: .22s; }
 .radio-card:nth-child(7) { animation-delay: .26s; } .radio-card:nth-child(n+8) { animation-delay: .3s; }
+.radio-grid[data-ready] .radio-card { animation: none; }
 .radio-card::before {
   content: ''; position: absolute; inset: 0 0 auto 0; height: 1px;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 60%, transparent), transparent);

@@ -11,9 +11,25 @@ function parseCookies(req) {
 	const out = {};
 	for (const part of String(req.headers.cookie || '').split(';')) {
 		const i = part.indexOf('=');
-		if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+		if (i > 0) {
+			try {
+				out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+			} catch {
+				// ignore malformed cookie values instead of throwing a 500
+			}
+		}
 	}
 	return out;
+}
+
+function niceUrlTitle(url) {
+	try {
+		const last = String(url).split('?')[0].split('#')[0].split('/').filter(Boolean).pop() || String(url);
+		const clean = decodeURIComponent(last).replace(/\.(mp3|m4a|ogg|opus|wav|flac|aac|webm|mp4)$/i, '');
+		return clean.slice(0, 120) || String(url).slice(0, 120);
+	} catch {
+		return String(url).slice(0, 120);
+	}
 }
 
 function buildRoutes(ctx) {
@@ -161,7 +177,7 @@ function buildRoutes(ctx) {
 			}
 			return res.json({ ok: true, playlist: resource.title, count: resource.items.length });
 		}
-		await bot.playNow({ id: 'url:' + url, title: url.split('/').pop() || url, artist: '', url, source: 'url' }, null);
+		await bot.playNow({ id: 'url:' + url, title: niceUrlTitle(url), artist: '', url, source: 'url' }, null);
 		res.json({ ok: true });
 	});
 
@@ -180,7 +196,9 @@ function buildRoutes(ctx) {
 					break;
 				}
 				case 'volume': {
-					const v = Math.max(0, Math.min(100, parseInt(value, 10)));
+					const n = parseInt(value, 10);
+					if (isNaN(n)) return res.status(400).json({ error: 'bad volume' });
+					const v = Math.max(0, Math.min(100, n));
 					store.set('player.volume', v);
 					await engine.use('volume', String(v));
 					break;
@@ -199,7 +217,11 @@ function buildRoutes(ctx) {
 				}
 				default: return res.status(400).json({ error: 'unknown action' });
 			}
-			broadcast({ type: 'song' });
+			// push fresh player state right away instead of waiting for the 3s poll
+			let song = null;
+			try { song = await engine.currentSong(); } catch {}
+			broadcast({ type: 'song', song });
+			broadcast({ type: 'status' });
 			res.json({ ok: true });
 		} catch (e) {
 			res.status(500).json({ error: e.message });
@@ -207,11 +229,16 @@ function buildRoutes(ctx) {
 	});
 
 	// queue management
-	r.post('/queue', (req, res) => { bot.enqueue(req.body || {}); res.json({ ok: true }); });
+	r.post('/queue', (req, res) => {
+		const it = req.body || {};
+		if (!it.title && !it.url) return res.status(400).json({ error: 'empty item' });
+		bot.enqueue(it);
+		res.json({ ok: true });
+	});
 	r.delete('/queue/:idx', (req, res) => {
 		const q = store.get('queue');
 		const i = parseInt(req.params.idx, 10);
-		if (i >= 0 && i < q.length) { q.splice(i, 1); store.save(); }
+		if (Number.isInteger(i) && i >= 0 && i < q.length) { q.splice(i, 1); store.save(); }
 		broadcast({ type: 'queue' });
 		res.json({ ok: true });
 	});
@@ -219,7 +246,7 @@ function buildRoutes(ctx) {
 	r.post('/queue/move', (req, res) => {
 		const { from, to } = req.body || {};
 		const q = store.get('queue');
-		if (from >= 0 && from < q.length && to >= 0 && to < q.length) {
+		if (Number.isInteger(from) && Number.isInteger(to) && from >= 0 && from < q.length && to >= 0 && to < q.length) {
 			const [it] = q.splice(from, 1);
 			q.splice(to, 0, it);
 			store.save();
@@ -316,7 +343,11 @@ function buildRoutes(ctx) {
 	});
 	r.delete('/playlists/:id/items/:idx', (req, res) => {
 		const pl = store.get('playlists').find((p) => p.id === req.params.id);
-		if (pl) { pl.items.splice(parseInt(req.params.idx, 10), 1); store.save(); }
+		const idx = parseInt(req.params.idx, 10);
+		if (pl && Array.isArray(pl.items) && Number.isInteger(idx) && idx >= 0 && idx < pl.items.length) {
+			pl.items.splice(idx, 1);
+			store.save();
+		}
 		res.json({ ok: true });
 	});
 	r.post('/playlists/:id/play', async (req, res) => {
@@ -355,10 +386,14 @@ function buildRoutes(ctx) {
 		await Promise.all(ids.map(async (id) => {
 			const radio = radios.find((x) => x.id === id);
 			if (!radio) return;
-			const meta = await media.radioNowPlaying(radio.url);
-			let cover = null;
-			if (meta && meta.title) cover = await media.itunesCover(meta.title);
-			out[id] = { title: meta && meta.title, station: meta && meta.station, cover };
+			try {
+				const meta = await media.radioNowPlaying(radio.url);
+				let cover = null;
+				if (meta && meta.title) cover = await media.itunesCover(meta.title);
+				out[id] = { title: meta && meta.title, station: meta && meta.station, cover };
+			} catch {
+				// one flaky stream must not fail the whole snapshot
+			}
 		}));
 		res.json({ meta: out });
 	});
@@ -376,6 +411,7 @@ function buildRoutes(ctx) {
 	r.post('/settings', (req, res) => {
 		const b = req.body || {};
 		const t = store.get('ts3');
+		const connBefore = JSON.stringify([t.host, t.port, t.serverPassword, t.botName, t.defaultChannel]);
 		if (b.host !== undefined) t.host = String(b.host).trim();
 		if (b.port !== undefined) t.port = String(b.port).trim() || '9987';
 		if (b.serverPassword !== undefined && b.serverPassword !== '') t.serverPassword = String(b.serverPassword);
@@ -388,8 +424,10 @@ function buildRoutes(ctx) {
 		if (b.defaultChannel !== undefined) t.defaultChannel = String(b.defaultChannel).trim();
 		if (b.comePolicy) t.comePolicy = b.comePolicy === 'admin' ? 'admin' : 'all';
 		store.save();
-		// apply: engine picks up new address/channel on restart (auto reconnect)
-		engine.restartNow();
+		// only reconnect the engine when connection settings actually changed —
+		// saving admin UIDs / !come policy must not interrupt playback
+		const connAfter = JSON.stringify([t.host, t.port, t.serverPassword, t.botName, t.defaultChannel]);
+		if (connAfter !== connBefore) engine.restartNow();
 		res.json({ ok: true });
 	});
 

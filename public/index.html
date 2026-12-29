@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="/style.css?v=21">
+<link rel="stylesheet" href="/style.css?v=12">
 <script type="importmap">
 { "imports": { "three": "/vendor/three/build/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
 </script>
@@ -137,13 +137,15 @@
               <div class="album-chip" aria-hidden="true"><span class="pulse"></span>NOW PLAYING</div>
             </div>
             <div class="np-meta">
-              <div class="np-info">
-                <div class="np-eyebrow"><span class="pulse"></span>در حال پخش</div>
-                <div id="np-title" class="np-title">—</div>
-                <div id="np-artist" class="np-artist"></div>
+              <div class="np-eyebrow"><span class="pulse"></span>در حال پخش</div>
+              <div id="np-title" class="np-title">—</div>
+              <div id="np-artist" class="np-artist"></div>
+              <div class="np-progress">
+                <span id="np-pos" class="time">0:00</span>
+                <div class="bar" id="np-bar-wrap"><div class="bar-fill" id="np-bar"></div></div>
+                <span id="np-len" class="time">0:00</span>
               </div>
-              <div class="np-side">
-                <div class="np-controls">
+              <div class="np-controls">
                 <button class="icobtn" id="ctl-prev" title="قبلی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 6.2v11.6a1 1 0 0 1-1.55.83l-8.9-5.8a1 1 0 0 1 0-1.66l8.9-5.8A1 1 0 0 1 19 6.2Z" fill="currentColor"/></svg></button>
                 <button class="icobtn big" id="ctl-pause" title="پخش/توقف"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/></svg></button>
                 <button class="icobtn" id="ctl-stop" title="توقف کامل"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.6" fill="currentColor"/></svg></button>
@@ -151,17 +153,11 @@
                 <span class="ctl-sep" aria-hidden="true"></span>
                 <button class="icobtn" id="ctl-shuffle" title="بر زدن"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h4v4"/><path d="M4 20 20 4"/><path d="M16 20h4v-4"/><path d="M4 4l4.5 4.5"/><path d="M14.5 14.5 20 20"/></svg></button>
                 <button class="icobtn" id="ctl-repeat" title="تکرار"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 12V9a3 3 0 0 1 3-3h14"/><path d="M7 21.5 3.5 18 7 14.5"/><path d="M20.5 12v3a3 3 0 0 1-3 3h-14"/></svg></button>
-                </div>
-                <div class="np-volume">
-                  <span class="vol-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.8v4.4h3.1l4.4 3.4V6.4L7.1 9.8H4Z" fill="currentColor"/><path d="M15 9.2a4.2 4.2 0 0 1 0 5.6M17.6 6.6a7.8 7.8 0 0 1 0 10.8" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></span>
-                  <input type="range" id="ctl-volume" min="0" max="100" value="50">
-                  <b id="ctl-volume-val">50</b>
-                </div>
               </div>
-              <div class="np-progress">
-                <span id="np-pos" class="time">0:00</span>
-                <div class="bar" id="np-bar-wrap"><div class="bar-fill" id="np-bar"></div></div>
-                <span id="np-len" class="time">0:00</span>
+              <div class="np-volume">
+                <span class="vol-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.8v4.4h3.1l4.4 3.4V6.4L7.1 9.8H4Z" fill="currentColor"/><path d="M15 9.2a4.2 4.2 0 0 1 0 5.6M17.6 6.6a7.8 7.8 0 0 1 0 10.8" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></span>
+                <input type="range" id="ctl-volume" min="0" max="100" value="50">
+                <b id="ctl-volume-val">50</b>
               </div>
             </div>
           </div>
@@ -200,12 +196,9 @@
           </section>
 
           <section class="card listeners-card">
-            <h3 class="card-title">شنوندگان کانال <span class="chip" id="listener-count">۰</span></h3>
+            <h3 class="card-title">شنوندگان کانال</h3>
             <ul class="list chips" id="listener-list"></ul>
-          </section>
-
-          <section class="card stats-card">
-            <h3 class="card-title">آمار پخش</h3>
+            <h3 class="card-title sub">آمار پخش</h3>
             <dl class="stats-grid" id="stats-box"></dl>
           </section>
         </div>
@@ -449,7 +442,7 @@
 </section>
 
 <script src="/nova-fx.js?v=11"></script>
-<script src="/app.js?v=15"></script>
+<script src="/app.js?v=12"></script>
 <script type="module" src="/nova-bg.js?v=13"></script>
 <script type="module" src="/nova-album.js?v=11"></script>
 </body>

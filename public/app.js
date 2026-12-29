@@ -67,6 +67,9 @@ const S = {
   searchTab: 'soundcloud',
   searchResults: [],
   radioMeta: {},
+  radioCover: {},       // artwork frozen per station when the radio tab is revealed
+  radioRevealed: false, // entrance animation already played (never plays again)
+  radioRevealing: false,
   radioTimer: null,
   radioSigDef: null,
   radioSigCus: null,
@@ -181,10 +184,14 @@ function startSSE() {
   };
 }
 
+let stateReadyResolve = null;
+const stateReady = new Promise((res) => { stateReadyResolve = res; });
+
 async function refreshState(soft) {
   try {
     const st = await api('/state');
     S.state = st;
+    if (stateReadyResolve) { stateReadyResolve(); stateReadyResolve = null; }
     renderAll();
   } catch (e) {
     if (!soft && e.message === 'setup_required') showView('wizard');
@@ -233,7 +240,7 @@ function renderPlayer() {
   const coverEl = $('#np-cover');
   const coverUrl = coverOf(cur);
   if (coverEl.getAttribute('src') !== coverUrl) coverEl.src = coverUrl;
-  const paused = s.paused !== undefined ? s.paused : s.Paused;
+  const paused = s.paused !== undefined ? s.paused : (s.Paused !== undefined ? s.Paused : true);
   const pauseBtn = $('#ctl-pause');
   const pauseIcon = paused ? 'play' : 'pause';
   if (pauseBtn.dataset.icon !== pauseIcon) {
@@ -242,7 +249,11 @@ function renderPlayer() {
   }
   const pos0 = parseDur(s.position != null ? s.position : s.Position);
   const len = parseDur(s.length != null ? s.length : s.Length);
-  const elapsed = paused ? pos0 : pos0 + (Date.now() - S.songAt) / 1000;
+  // only advance the clock when the engine reports a playing song (otherwise an
+  // empty S.song would show a huge elapsed time before the first song event)
+  const since = (!paused && S.songAt) ? Math.max(0, (Date.now() - S.songAt) / 1000) : 0;
+  let elapsed = pos0 + since;
+  if (len > 0) elapsed = Math.min(elapsed, len);
   const posText = faTime(elapsed);
   const lenText = faTime(len);
   $('#np-pos').textContent = posText;
@@ -415,11 +426,9 @@ $('#tabs').addEventListener('click', (e) => {
   if (b.dataset.tab === 'radio') {
     renderRadios();
     startRadioMeta();
-    // play the entrance animation (once) after the covers are on screen
-    requestAnimationFrame(() => {
-      activateRadioGrid($('#radio-grid'));
-      activateRadioGrid($('#radio-custom-grid'));
-    });
+    // covers are loaded first, then every card is revealed once with the stagger
+    // animation (see revealRadiosOnce) — never again afterwards
+    revealRadiosOnce();
   } else stopRadioMeta();
 });
 
@@ -623,42 +632,80 @@ function isRadioVisible() {
   const page = document.querySelector('.tab-page[data-page="radio"]');
   return !!page && !page.hidden;
 }
-function whenImagesReady(root, timeout = 1600) {
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+const pendingImgLoads = new Set();
+
+function whenImagesReady(root, timeout = 4000) {
+  if (!root) return Promise.resolve();
   const imgs = Array.from(root.querySelectorAll('img'));
-  const waits = imgs.map((img) => {
-    if (img.complete && img.naturalWidth) return Promise.resolve();
-    return new Promise((res) => {
-      img.addEventListener('load', res, { once: true });
-      img.addEventListener('error', res, { once: true });
-    });
-  });
-  return Promise.race([Promise.all(waits), new Promise((res) => setTimeout(res, timeout))]);
-}
-function activateRadioGrid(grid) {
-  if (!grid || grid.dataset.anim === '1') return;
-  const cards = Array.from(grid.querySelectorAll('.radio-card'));
-  if (!cards.length) return;
-  grid.dataset.anim = '1';
-  whenImagesReady(grid).then(() => {
-    requestAnimationFrame(() => {
-      cards.forEach((c, i) => {
-        if (!c.isConnected) return;
-        c.style.setProperty('--i', i);
-        c.classList.add('rc-in');
-      });
-    });
-  });
+  const waits = imgs.map((img) => new Promise((res) => {
+    if (img.complete && img.naturalWidth) return res();
+    img.addEventListener('load', res, { once: true });
+    img.addEventListener('error', res, { once: true });
+  }));
+  // also wait for covers that are still being preloaded (setImg) for these cards
+  const pending = Array.from(pendingImgLoads);
+  return Promise.race([Promise.all(waits.concat(pending)), sleep(timeout)]);
 }
 function setImg(img, url) {
-  if (!img) return;
+  if (!img) return Promise.resolve();
   const want = url || '/assets/logo.png';
-  if (img.dataset.want === want) return;
+  if (img.dataset.want === want) return Promise.resolve();
   img.dataset.want = want;
-  // keep the current image on screen until the new one is fully decoded
-  const pre = new Image();
-  pre.onload = () => { if (img.dataset.want === want) img.src = want; };
-  pre.onerror = () => { if (img.dataset.want === want) { img.onerror = null; img.src = '/assets/logo.png'; } };
-  pre.src = want;
+  // keep the current image on screen until the new one is fully decoded (no blank flash)
+  const p = new Promise((resolve) => {
+    const pre = new Image();
+    pre.onload = () => { if (img.dataset.want === want) img.src = want; resolve(); };
+    pre.onerror = () => { if (img.dataset.want === want) { img.onerror = null; img.src = '/assets/logo.png'; } resolve(); };
+    pre.src = want;
+  });
+  pendingImgLoads.add(p);
+  p.then(() => pendingImgLoads.delete(p));
+  return p;
+}
+// reveal the cards of one grid with the staggered entrance animation
+function revealCardsNow(grid) {
+  if (!grid) return;
+  const cards = Array.from(grid.querySelectorAll('.radio-card'));
+  if (!cards.length) return;
+  requestAnimationFrame(() => {
+    cards.forEach((c, i) => {
+      c.style.setProperty('--i', i);
+      c.classList.add('rc-in');
+    });
+  });
+}
+// One-time reveal for the radio tab: wait until the station list and the first
+// metadata snapshot (covers) are in, preload every cover, then show all cards at
+// once with the stagger animation. After this the cards are never rebuilt and
+// their artwork is frozen — only live text (now-playing title) is patched.
+async function revealRadiosOnce() {
+  if (S.radioRevealed || S.radioRevealing) return;
+  S.radioRevealing = true;
+  const loader = $('#radio-loader');
+  if (loader) loader.hidden = false;
+  try {
+    if (!S.state) await Promise.race([stateReady, sleep(4000)]);
+    // state arrives late → renderRadios() kicks the reveal again, so just bail here
+    if (S.state) {
+      // first metadata snapshot: up to ~8s (ICY + iTunes lookups run in parallel)
+      await Promise.race([loadRadioMetaOnce(), sleep(8000)]);
+      // freeze the artwork of every station at whatever cover we have right now
+      const radios = (S.state && S.state.radios) || [];
+      for (const r of radios) {
+        if (!(r.id in S.radioCover)) S.radioCover[r.id] = (S.radioMeta[r.id] && S.radioMeta[r.id].cover) || null;
+      }
+      renderRadios(); // applies frozen covers (preloads them, never swaps later)
+      await whenImagesReady(document.querySelector('.tab-page[data-page="radio"]'), 4500);
+      // let the browser paint the loaded images before the entrance starts
+      await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+      S.radioRevealed = true;
+      revealCardsNow($('#radio-grid'));
+      revealCardsNow($('#radio-custom-grid'));
+    }
+  } catch {}
+  if (loader) loader.hidden = true;
+  S.radioRevealing = false;
 }
 function radioCard(r) {
   return `
@@ -693,8 +740,12 @@ function patchRadioCard(r) {
   const playing = !!cur && cur.source === 'radio' && cur.id === 'radio:' + r.id;
   card.classList.toggle('playing', playing);
 
-  const cover = meta.cover || '/assets/logo.png';
-  setImg(card.querySelector('.rc-cover'), cover);
+  // artwork is frozen at reveal time (see revealRadiosOnce): before the reveal we
+  // keep adopting the best cover we have, after it the image never changes again.
+  // A station added after the reveal has no entry yet, so it still gets its cover.
+  if (meta.cover && !(r.id in S.radioCover)) S.radioCover[r.id] = meta.cover;
+  const art = S.radioCover[r.id] || '/assets/logo.png';
+  setImg(card.querySelector('.rc-cover'), art);
 
   const nowImg = card.querySelector('.rc-now-cover');
   const nowTitle = card.querySelector('.rc-now-title');
@@ -702,7 +753,7 @@ function patchRadioCard(r) {
   const hasTitle = !!meta.title;
   if (hasTitle) {
     if (nowTitle && nowTitle.textContent !== meta.title) nowTitle.textContent = meta.title;
-    setImg(nowImg, cover);
+    setImg(nowImg, art);
   } else if (nowTitle && nowTitle.textContent) {
     nowTitle.textContent = '';
   }
@@ -721,14 +772,15 @@ function patchRadioCard(r) {
 }
 function buildRadioGrid(grid, list, emptyText) {
   if (!grid) return;
-  grid.dataset.anim = '';
   if (!list.length) {
     setHTML(grid, `<p class="empty" style="grid-column:1/-1">${emptyText}</p>`);
     return;
   }
   setHTML(grid, list.map((r) => radioCard(r)).join(''));
   for (const r of list) patchRadioCard(r);
-  if (isRadioVisible()) activateRadioGrid(grid);
+  // a station added after the one-time reveal (or a re-render on the open tab)
+  // should be visible immediately instead of waiting for another reveal
+  if (S.radioRevealed) revealCardsNow(grid);
 }
 function renderRadios() {
   const st = S.state;
@@ -747,6 +799,9 @@ function renderRadios() {
     buildRadioGrid($('#radio-custom-grid'), cus, 'هنوز رادیوی شخصی اضافه نکردی.');
   }
   for (const r of radios) patchRadioCard(r);
+  // radio tab open but the one-time reveal has not run yet (e.g. the state
+  // snapshot arrived late) → start it now
+  if (!S.radioRevealed && !S.radioRevealing && radios.length && isRadioVisible()) revealRadiosOnce();
 }
 $('#radio-grid').addEventListener('click', radioClick);
 $('#radio-custom-grid').addEventListener('click', radioClick);
@@ -766,24 +821,49 @@ async function radioClick(e) {
   } catch (err) { toastErr(err); }
 }
 let radioMetaKey = '';
-async function fetchRadioMeta() {
-  const st = S.state;
-  if (!st) return;
-  const ids = (st.radios || []).map((r) => r.id).join(',');
-  try {
-    const j = await api('/radio/meta?ids=' + ids);
-    const meta = j.meta || {};
-    const key = JSON.stringify(meta);
-    if (key === radioMetaKey) return; // nothing changed → no DOM work at all
-    radioMetaKey = key;
-    S.radioMeta = meta;
-    renderRadios(); // patches existing cards in place, never rebuilds them
-  } catch {}
+let radioMetaReady = null;
+let radioMetaInflight = null;
+function fetchRadioMeta() {
+  if (radioMetaInflight) return radioMetaInflight; // share one request between prefetch + tab open + poll
+  radioMetaInflight = (async () => {
+    const st = S.state;
+    if (!st) return false;
+    const ids = (st.radios || []).map((r) => r.id).join(',');
+    try {
+      const j = await api('/radio/meta?ids=' + ids);
+      const meta = j.meta || {};
+      const key = JSON.stringify(meta);
+      if (key === radioMetaKey) return true; // nothing changed → no DOM work at all
+      radioMetaKey = key;
+      S.radioMeta = meta;
+      renderRadios(); // patches existing cards in place, never rebuilds them
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  radioMetaInflight.then(() => { radioMetaInflight = null; });
+  return radioMetaInflight;
+}
+// Resolves once the first metadata snapshot has been applied. The radio tab waits
+// on this so the entrance animation plays with real artwork already in place.
+function loadRadioMetaOnce() {
+  if (!radioMetaReady) {
+    radioMetaReady = (async () => {
+      for (let i = 0; i < 3; i++) {
+        if (await fetchRadioMeta()) return true;
+        await sleep(600);
+      }
+      radioMetaReady = null; // allow a fresh attempt on the next reveal
+      return false;
+    })();
+  }
+  return radioMetaReady;
 }
 function prefetchRadioMeta() {
   // warm the covers while the user is still on another tab so the first radio-tab
   // animation already shows real artwork
-  setTimeout(fetchRadioMeta, 500);
+  setTimeout(loadRadioMetaOnce, 400);
 }
 function startRadioMeta() {
   stopRadioMeta();

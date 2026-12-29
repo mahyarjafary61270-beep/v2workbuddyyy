@@ -99,10 +99,22 @@ app.get('/events', (req, res) => {
 	req.on('close', () => { clearInterval(ping); sseClients.delete(res); });
 });
 
-// static panel
+// static panel — app code must always revalidate so a redeploy is picked up
+// immediately (images / vendored three.js can stay cached)
 const PUBLIC = path.join(__dirname, '..', 'public');
-app.use(express.static(PUBLIC, { maxAge: '1h' }));
-app.get('*', (req, res) => res.sendFile(path.join(PUBLIC, 'index.html')));
+app.use(express.static(PUBLIC, {
+	etag: true,
+	lastModified: true,
+	setHeaders(res, filePath) {
+		const rel = path.relative(PUBLIC, filePath).replace(/\\/g, '/');
+		if (rel.startsWith('vendor/') || /\.(png|jpe?g|webp|svg|ico|woff2?)$/i.test(rel)) {
+			res.setHeader('Cache-Control', 'public, max-age=86400');
+		} else {
+			res.setHeader('Cache-Control', 'no-cache');
+		}
+	},
+}));
+app.get('*', (req, res) => res.sendFile(path.join(PUBLIC, 'index.html'), { headers: { 'Cache-Control': 'no-cache' } }));
 
 // error guard
 app.use((err, req, res, next) => {

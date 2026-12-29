@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css?v=7">
 <script type="importmap">
 { "imports": { "three": "/vendor/three/build/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
 </script>
@@ -218,6 +218,7 @@
     <!-- ── تب رادیو ── -->
     <div class="tab-page" data-page="radio" hidden>
       <h3 class="section-title"><span class="section-line"></span>رادیوهای پیش‌فرض</h3>
+      <div class="radio-loader" id="radio-loader" hidden><span class="radio-spinner" aria-hidden="true"></span><span>در حال آماده‌سازی رادیوها…</span></div>
       <div class="radio-grid" id="radio-grid"></div>
       <h3 class="section-title" style="margin-top:34px"><span class="section-line"></span>رادیوهای من</h3>
       <div class="radio-grid" id="radio-custom-grid"></div>
@@ -338,9 +339,9 @@
   </aside>
 </section>
 
-<script src="/nova-fx.js"></script>
-<script src="/app.js"></script>
-<script type="module" src="/nova-bg.js"></script>
-<script type="module" src="/nova-album.js"></script>
+<script src="/nova-fx.js?v=7"></script>
+<script src="/app.js?v=7"></script>
+<script type="module" src="/nova-bg.js?v=7"></script>
+<script type="module" src="/nova-album.js?v=7"></script>
 </body>
 </html>

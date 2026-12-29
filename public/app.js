@@ -1370,4 +1370,28 @@ $('#tabs').addEventListener('click', (e) => {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 })();
 
+/* ─────────────────────────── console section (collapsible) ─────────────────────────── */
+(function initConsole() {
+  const card = $('#console-card');
+  const btn = $('#console-toggle');
+  const body = $('#console-body');
+  if (!card || !btn || !body) return;
+  const KEY = 'nova.consoleOpen';
+  const apply = (open) => {
+    card.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    body.inert = !open;
+    body.setAttribute('aria-hidden', open ? 'false' : 'true');
+  };
+  let open = false;
+  try { open = localStorage.getItem(KEY) === '1'; } catch {}
+  apply(open);
+  btn.addEventListener('click', () => {
+    open = !open;
+    apply(open);
+    try { localStorage.setItem(KEY, open ? '1' : '0'); } catch {}
+    if (open) { const c = $('#console'); if (c) c.scrollTop = c.scrollHeight; }
+  });
+})();
+
 boot();

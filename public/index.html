@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="/style.css?v=18">
+<link rel="stylesheet" href="/style.css?v=19">
 <script type="importmap">
 { "imports": { "three": "/vendor/three/build/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
 </script>
@@ -97,7 +97,7 @@
         <span class="topbar-tag">TS3 MUSIC</span>
       </div>
     </div>
-    <nav class="tabs" id="tabs">
+    <nav class="tabs" id="tabs" aria-label="بخش‌های داشبورد">
       <button class="tab active" data-tab="bot">بات</button>
       <button class="tab" data-tab="search">جستجو</button>
       <button class="tab" data-tab="radio">رادیو</button>
@@ -105,11 +105,11 @@
       <button class="tab" data-tab="settings">تنظیمات</button>
     </nav>
     <div class="topbar-actions">
-      <button class="btn btn-ghost btn-sm about-btn" id="about-btn" type="button" title="دربارهٔ NOVA">
+      <button class="tb-btn about-btn" id="about-btn" type="button" title="دربارهٔ NOVA">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11.2v5.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.9" r="1.25" fill="currentColor"/></svg>
         <span>درباره</span>
       </button>
-      <button class="btn btn-ghost btn-sm" id="logout-btn" type="button" title="خروج">
+      <button class="tb-btn" id="logout-btn" type="button" title="خروج">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5h3.2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3.2M10 8l-4 4 4 4M6 12h9.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>خروج</span>
       </button>
@@ -117,10 +117,11 @@
   </header>
 
   <main class="main">
-    <!-- ── تب بات ── -->
+    <!-- ── تب بات: داشبورد اصلی ── -->
     <div class="tab-page" data-page="bot">
-      <div class="grid bot-grid">
-        <section class="card player-card">
+      <div class="dash">
+        <!-- ۱ · پلیر اصلی (بخش شاخص داشبورد) -->
+        <section class="card player-card" aria-label="پلیر اصلی">
           <div class="player-aura" aria-hidden="true"></div>
           <div class="now-playing">
             <div class="album-stage" id="album-stage">
@@ -138,67 +139,91 @@
                 <div class="bar" id="np-bar-wrap"><div class="bar-fill" id="np-bar"></div></div>
                 <span id="np-len" class="time">0:00</span>
               </div>
-              <div class="np-controls">
-                <button class="icobtn" id="ctl-prev" title="قبلی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 6.2v11.6a1 1 0 0 1-1.55.83l-8.9-5.8a1 1 0 0 1 0-1.66l8.9-5.8A1 1 0 0 1 19 6.2Z" fill="currentColor"/></svg></button>
-                <button class="icobtn big" id="ctl-pause" title="پخش/توقف"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/></svg></button>
-                <button class="icobtn" id="ctl-stop" title="توقف کامل"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.6" fill="currentColor"/></svg></button>
-                <button class="icobtn" id="ctl-next" title="بعدی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 6.2v11.6a1 1 0 0 0 1.55.83l8.9-5.8a1 1 0 0 0 0-1.66l-8.9-5.8A1 1 0 0 0 5 6.2Z" fill="currentColor"/></svg></button>
-                <span class="ctl-sep" aria-hidden="true"></span>
-                <button class="icobtn" id="ctl-shuffle" title="بر زدن"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h4v4"/><path d="M4 20 20 4"/><path d="M16 20h4v-4"/><path d="M4 4l4.5 4.5"/><path d="M14.5 14.5 20 20"/></svg></button>
-                <button class="icobtn" id="ctl-repeat" title="تکرار"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 12V9a3 3 0 0 1 3-3h14"/><path d="M7 21.5 3.5 18 7 14.5"/><path d="M20.5 12v3a3 3 0 0 1-3 3h-14"/></svg></button>
-              </div>
-              <div class="np-volume">
-                <span class="vol-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.8v4.4h3.1l4.4 3.4V6.4L7.1 9.8H4Z" fill="currentColor"/><path d="M15 9.2a4.2 4.2 0 0 1 0 5.6M17.6 6.6a7.8 7.8 0 0 1 0 10.8" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></span>
-                <input type="range" id="ctl-volume" min="0" max="100" value="50">
-                <b id="ctl-volume-val">50</b>
+              <div class="np-actions">
+                <div class="np-controls">
+                  <button class="icobtn" id="ctl-prev" title="قبلی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 6.2v11.6a1 1 0 0 1-1.55.83l-8.9-5.8a1 1 0 0 1 0-1.66l8.9-5.8A1 1 0 0 1 19 6.2Z" fill="currentColor"/></svg></button>
+                  <button class="icobtn big" id="ctl-pause" title="پخش/توقف"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/></svg></button>
+                  <button class="icobtn" id="ctl-stop" title="توقف کامل"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.6" fill="currentColor"/></svg></button>
+                  <button class="icobtn" id="ctl-next" title="بعدی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 6.2v11.6a1 1 0 0 0 1.55.83l8.9-5.8a1 1 0 0 0 0-1.66l-8.9-5.8A1 1 0 0 0 5 6.2Z" fill="currentColor"/></svg></button>
+                  <span class="ctl-sep" aria-hidden="true"></span>
+                  <button class="icobtn" id="ctl-shuffle" title="بر زدن"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h4v4"/><path d="M4 20 20 4"/><path d="M16 20h4v-4"/><path d="M4 4l4.5 4.5"/><path d="M14.5 14.5 20 20"/></svg></button>
+                  <button class="icobtn" id="ctl-repeat" title="تکرار"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 12V9a3 3 0 0 1 3-3h14"/><path d="M7 21.5 3.5 18 7 14.5"/><path d="M20.5 12v3a3 3 0 0 1-3 3h-14"/></svg></button>
+                </div>
+                <div class="np-volume">
+                  <span class="vol-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.8v4.4h3.1l4.4 3.4V6.4L7.1 9.8H4Z" fill="currentColor"/><path d="M15 9.2a4.2 4.2 0 0 1 0 5.6M17.6 6.6a7.8 7.8 0 0 1 0 10.8" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></span>
+                  <input type="range" id="ctl-volume" min="0" max="100" value="50">
+                  <b id="ctl-volume-val">50</b>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        <section class="card queue-card">
-          <h3 class="card-title">صف پخش <span class="chip" id="queue-count">۰</span>
+        <!-- ۲ · صف پخش -->
+        <section class="card queue-card" aria-label="صف پخش">
+          <header class="panel-head">
+            <h3 class="card-title">صف پخش <span class="chip" id="queue-count">۰</span></h3>
             <button class="btn btn-ghost btn-xs title-act" id="queue-clear">
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.8 7l.9 12.2h8.6L17.2 7M10.2 10.5v5.5M13.8 10.5v5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span>پاک کردن</span>
             </button>
-          </h3>
+          </header>
           <ul class="list" id="queue-list"></ul>
         </section>
 
-        <div class="bot-side">
-          <section class="card status-card">
-            <h3 class="card-title">وضعیت بات</h3>
-            <div class="status-line"><span class="dot" id="st-dot"></span><b id="st-text">…</b></div>
-            <dl class="kv">
-              <dt>سرور</dt><dd id="st-server">—</dd>
-              <dt>کانال فعلی</dt><dd id="st-channel">—</dd>
-              <dt>نام بات</dt><dd id="st-name">—</dd>
-              <dt>شنوندگان</dt><dd id="st-listeners">—</dd>
-            </dl>
-            <div class="btn-row">
-              <button class="btn btn-ghost btn-sm" id="btn-connect">
-                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2.5 5.4 13.4h5.4L9.9 21.5l7.9-11h-5.5l.9-8Z" fill="currentColor"/></svg>
+        <!-- ۳ · وضعیت بات، اطلاعات سرور و شنوندگان -->
+        <aside class="session-panel" aria-label="وضعیت بات و سرور">
+          <div class="session-top">
+            <div class="session-state">
+              <span class="dot" id="st-dot"></span>
+              <div class="session-state-text">
+                <b id="st-text">…</b>
+                <span class="session-host" id="st-server" dir="ltr">—</span>
+              </div>
+            </div>
+            <div class="session-actions">
+              <button class="sbtn" id="btn-connect" type="button" title="اتصال به سرور">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2.5 5.4 13.4h5.4L9.9 21.5l7.9-11h-5.5l.9-8Z" fill="currentColor"/></svg>
                 <span>اتصال</span>
               </button>
-              <button class="btn btn-ghost btn-sm" id="btn-disconnect">
-                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2v8.2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M7.3 6.6a7.2 7.2 0 1 0 9.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
-                <span>قطع اتصال</span>
+              <button class="sbtn danger" id="btn-disconnect" type="button" title="قطع اتصال">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2v8.2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M7.3 6.6a7.2 7.2 0 1 0 9.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+                <span>قطع</span>
               </button>
             </div>
-          </section>
-
-          <section class="card listeners-card">
-            <h3 class="card-title">شنوندگان کانال</h3>
+          </div>
+          <dl class="session-rows">
+            <div class="srow"><dt>کانال فعلی</dt><dd id="st-channel">—</dd></div>
+            <div class="srow"><dt>نام بات</dt><dd id="st-name">—</dd></div>
+            <div class="srow"><dt>تعداد شنوندگان</dt><dd id="st-listeners">—</dd></div>
+          </dl>
+          <div class="session-people">
+            <h3 class="block-label">شنوندگان کانال</h3>
             <ul class="list chips" id="listener-list"></ul>
-            <h3 class="card-title sub">آمار پخش</h3>
-            <dl class="stats-grid" id="stats-box"></dl>
-          </section>
-        </div>
+          </div>
+        </aside>
 
-        <section class="card console-card">
-          <h3 class="card-title">لاگ و کنسول</h3>
-          <div class="console" id="console"></div>
+        <!-- ۴ · آمار پخش (نوار تلمتری) -->
+        <section class="stats-band" aria-label="آمار پخش">
+          <div class="stats-lead">
+            <span class="stats-eyebrow">PLAYBACK</span>
+            <h3>آمار پخش</h3>
+          </div>
+          <dl class="stats-grid" id="stats-box"></dl>
+        </section>
+
+        <!-- ۵ · لاگ و کنسول (بخش مستقل و قابل باز و بسته شدن) -->
+        <section class="console-card" id="console-card" aria-label="لاگ و کنسول">
+          <button class="console-head" id="console-toggle" type="button" aria-expanded="false" aria-controls="console-body">
+            <span class="console-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5 8.5 12 4 16.5M11.5 16.5h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="console-name">لاگ و کنسول</span>
+            <span class="console-live" aria-hidden="true"><i></i>زنده</span>
+            <span class="console-toggle-text">نمایش</span>
+            <span class="console-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          </button>
+          <div class="console-body" id="console-body">
+            <div class="console" id="console"></div>
+          </div>
         </section>
       </div>
     </div>
@@ -436,7 +461,7 @@
 
 <script src="/nova-fx.js?v=15"></script>
 <script src="/nova-cursor.js?v=3"></script>
-<script src="/app.js?v=15"></script>
+<script src="/app.js?v=16"></script>
 <script type="module" src="/nova-album.js?v=11"></script>
 </body>
 </html>

@@ -68,6 +68,8 @@ const S = {
   searchResults: [],
   radioMeta: {},
   radioTimer: null,
+  radioSigDef: null,
+  radioSigCus: null,
   activePlaylist: null,
 };
 
@@ -160,6 +162,7 @@ let sse = null;
 function enterApp() {
   showView('app');
   refreshState();
+  prefetchRadioMeta();
 }
 function startSSE() {
   if (sse) sse.close();
@@ -409,8 +412,15 @@ $('#tabs').addEventListener('click', (e) => {
   $$('.tab').forEach((t) => t.classList.toggle('active', t === b));
   $$('.tab-page').forEach((p) => { p.hidden = p.dataset.page !== b.dataset.tab; });
   if (b.dataset.tab === 'bot') loadLogs();
-  if (b.dataset.tab === 'radio') { renderRadios(); startRadioMeta(); }
-  else stopRadioMeta();
+  if (b.dataset.tab === 'radio') {
+    renderRadios();
+    startRadioMeta();
+    // play the entrance animation (once) after the covers are on screen
+    requestAnimationFrame(() => {
+      activateRadioGrid($('#radio-grid'));
+      activateRadioGrid($('#radio-custom-grid'));
+    });
+  } else stopRadioMeta();
 });
 
 /* ─────────────────────────── search ─────────────────────────── */
@@ -514,9 +524,21 @@ async function playItem(item) {
   } catch (err) { toastErr(err); }
 }
 
-// engine play through panel: use /play with url; for soundcloud/youtube direct urls
+// engine play through panel: use /play with url; send the full item metadata so the
+// panel keeps the real title/artist/cover (the engine only sees a direct stream URL)
 function botPlay(item) {
-  return api('/play', { method: 'POST', body: { url: item.url } });
+  return api('/play', {
+    method: 'POST',
+    body: {
+      url: item.url,
+      id: item.id,
+      title: item.title,
+      artist: item.artist,
+      cover: item.cover,
+      source: item.source,
+      duration: item.duration,
+    },
+  });
 }
 
 async function enqueueItem(item) {
@@ -590,34 +612,62 @@ function closePlaylistMenu() {
 }
 
 /* ─────────────────────────── radio ─────────────────────────── */
-function renderRadios() {
-  const st = S.state;
-  if (!st) return;
-  const radios = st.radios || [];
-  const def = radios.filter((r) => !r.custom);
-  const cus = radios.filter((r) => r.custom);
-  const defGrid = $('#radio-grid');
-  const cusGrid = $('#radio-custom-grid');
-  const defChanged = setHTML(defGrid, def.map((r) => radioCard(r)).join(''));
-  const cusChanged = setHTML(cusGrid, cus.length
-    ? cus.map((r) => radioCard(r)).join('')
-    : '<p class="empty" style="grid-column:1/-1">هنوز رادیوی شخصی اضافه نکردی.</p>');
-  // entrance animation only for the very first render, not on every live-title refresh
-  if (defChanged) defGrid.dataset.ready = '1';
-  if (cusChanged) cusGrid.dataset.ready = '1';
+// Radio cards are built ONCE per station list and then patched in place (cover, live
+// title, playing state). Rebuilding innerHTML on every state/meta refresh made the
+// cards flash and reload their images; the entrance animation runs once, only after
+// every cover in the grid has finished loading.
+function radiosSignature(list) {
+  return list.map((r) => [r.id, r.name, r.desc || '', r.custom ? 'c' : 'd'].join('\u0001')).join('\u0002');
+}
+function isRadioVisible() {
+  const page = document.querySelector('.tab-page[data-page="radio"]');
+  return !!page && !page.hidden;
+}
+function whenImagesReady(root, timeout = 1600) {
+  const imgs = Array.from(root.querySelectorAll('img'));
+  const waits = imgs.map((img) => {
+    if (img.complete && img.naturalWidth) return Promise.resolve();
+    return new Promise((res) => {
+      img.addEventListener('load', res, { once: true });
+      img.addEventListener('error', res, { once: true });
+    });
+  });
+  return Promise.race([Promise.all(waits), new Promise((res) => setTimeout(res, timeout))]);
+}
+function activateRadioGrid(grid) {
+  if (!grid || grid.dataset.anim === '1') return;
+  const cards = Array.from(grid.querySelectorAll('.radio-card'));
+  if (!cards.length) return;
+  grid.dataset.anim = '1';
+  whenImagesReady(grid).then(() => {
+    requestAnimationFrame(() => {
+      cards.forEach((c, i) => {
+        if (!c.isConnected) return;
+        c.style.setProperty('--i', i);
+        c.classList.add('rc-in');
+      });
+    });
+  });
+}
+function setImg(img, url) {
+  if (!img) return;
+  const want = url || '/assets/logo.png';
+  if (img.dataset.want === want) return;
+  img.dataset.want = want;
+  // keep the current image on screen until the new one is fully decoded
+  const pre = new Image();
+  pre.onload = () => { if (img.dataset.want === want) img.src = want; };
+  pre.onerror = () => { if (img.dataset.want === want) { img.onerror = null; img.src = '/assets/logo.png'; } };
+  pre.src = want;
 }
 function radioCard(r) {
-  const meta = S.radioMeta[r.id] || {};
-  const cur = S.state && S.state.song;
-  const playing = !!cur && cur.source === 'radio' && cur.id === 'radio:' + r.id;
-  const listeners = playing && S.state.listeners ? S.state.listeners.length : null;
   return `
-  <div class="radio-card ${playing ? 'playing' : ''}" data-radio="${r.id}">
+  <div class="radio-card" data-radio="${esc(r.id)}">
     <div class="rc-glow"></div>
     <div class="rc-spot"></div>
-    ${r.custom ? `<button class="btn btn-ghost btn-xs rc-del" data-rdel="${r.id}">✕</button>` : ''}
+    ${r.custom ? `<button class="btn btn-ghost btn-xs rc-del" data-rdel="${esc(r.id)}">✕</button>` : ''}
     <div class="rc-head">
-      <div class="rc-art"><img src="${esc(meta.cover || '/assets/logo.png')}" onerror="this.src='/assets/logo.png'"></div>
+      <div class="rc-art"><img class="rc-cover" src="/assets/logo.png" alt="" onerror="this.onerror=null;this.src='/assets/logo.png'"></div>
       <div class="rc-titles">
         <div class="rc-name">${esc(r.name)}</div>
         <div class="rc-desc">${esc(r.desc || 'رادیو')}</div>
@@ -625,13 +675,78 @@ function radioCard(r) {
       <div class="rc-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <div class="rc-now">
-      ${meta.title ? `<img src="${esc(meta.cover || '/assets/logo.png')}" onerror="this.src='/assets/logo.png'"><div class="grow">${esc(meta.title)}</div>` : '<span class="hint">برای پخش کلیک کن</span>'}
+      <img class="rc-now-cover" src="/assets/logo.png" alt="" hidden onerror="this.onerror=null;this.src='/assets/logo.png'">
+      <div class="grow rc-now-title" hidden></div>
+      <span class="hint rc-now-hint">برای پخش کلیک کن</span>
     </div>
     <div class="rc-foot">
-      <span class="rc-live">${meta.title ? 'زنده' : ''}</span>
-      <span class="hint">🎧 ${listeners != null ? fa(listeners) + ' شنونده' : (r.custom ? '' : 'رسمی')}</span>
+      <span class="rc-live"></span>
+      <span class="hint rc-listeners"></span>
     </div>
   </div>`;
+}
+function patchRadioCard(r) {
+  const card = document.querySelector('.radio-card[data-radio="' + String(r.id).replace(/"/g, '\\"') + '"]');
+  if (!card) return;
+  const meta = S.radioMeta[r.id] || {};
+  const cur = S.state && S.state.song;
+  const playing = !!cur && cur.source === 'radio' && cur.id === 'radio:' + r.id;
+  card.classList.toggle('playing', playing);
+
+  const cover = meta.cover || '/assets/logo.png';
+  setImg(card.querySelector('.rc-cover'), cover);
+
+  const nowImg = card.querySelector('.rc-now-cover');
+  const nowTitle = card.querySelector('.rc-now-title');
+  const nowHint = card.querySelector('.rc-now-hint');
+  const hasTitle = !!meta.title;
+  if (hasTitle) {
+    if (nowTitle && nowTitle.textContent !== meta.title) nowTitle.textContent = meta.title;
+    setImg(nowImg, cover);
+  } else if (nowTitle && nowTitle.textContent) {
+    nowTitle.textContent = '';
+  }
+  if (nowTitle) nowTitle.hidden = !hasTitle;
+  if (nowImg) nowImg.hidden = !hasTitle;
+  if (nowHint) nowHint.hidden = hasTitle;
+
+  const live = card.querySelector('.rc-live');
+  const liveText = hasTitle ? 'زنده' : '';
+  if (live && live.textContent !== liveText) live.textContent = liveText;
+
+  const listeners = playing && S.state.listeners ? S.state.listeners.length : null;
+  const hint = listeners != null ? '🎧 ' + fa(listeners) + ' شنونده' : (r.custom ? '' : 'رسمی');
+  const lis = card.querySelector('.rc-listeners');
+  if (lis && lis.textContent !== hint) lis.textContent = hint;
+}
+function buildRadioGrid(grid, list, emptyText) {
+  if (!grid) return;
+  grid.dataset.anim = '';
+  if (!list.length) {
+    setHTML(grid, `<p class="empty" style="grid-column:1/-1">${emptyText}</p>`);
+    return;
+  }
+  setHTML(grid, list.map((r) => radioCard(r)).join(''));
+  for (const r of list) patchRadioCard(r);
+  if (isRadioVisible()) activateRadioGrid(grid);
+}
+function renderRadios() {
+  const st = S.state;
+  if (!st) return;
+  const radios = st.radios || [];
+  const def = radios.filter((r) => !r.custom);
+  const cus = radios.filter((r) => r.custom);
+  const defSig = radiosSignature(def);
+  const cusSig = radiosSignature(cus);
+  if (defSig !== S.radioSigDef) {
+    S.radioSigDef = defSig;
+    buildRadioGrid($('#radio-grid'), def, '');
+  }
+  if (cusSig !== S.radioSigCus) {
+    S.radioSigCus = cusSig;
+    buildRadioGrid($('#radio-custom-grid'), cus, 'هنوز رادیوی شخصی اضافه نکردی.');
+  }
+  for (const r of radios) patchRadioCard(r);
 }
 $('#radio-grid').addEventListener('click', radioClick);
 $('#radio-custom-grid').addEventListener('click', radioClick);
@@ -650,25 +765,30 @@ async function radioClick(e) {
     refreshState(true);
   } catch (err) { toastErr(err); }
 }
+let radioMetaKey = '';
+async function fetchRadioMeta() {
+  const st = S.state;
+  if (!st) return;
+  const ids = (st.radios || []).map((r) => r.id).join(',');
+  try {
+    const j = await api('/radio/meta?ids=' + ids);
+    const meta = j.meta || {};
+    const key = JSON.stringify(meta);
+    if (key === radioMetaKey) return; // nothing changed → no DOM work at all
+    radioMetaKey = key;
+    S.radioMeta = meta;
+    renderRadios(); // patches existing cards in place, never rebuilds them
+  } catch {}
+}
+function prefetchRadioMeta() {
+  // warm the covers while the user is still on another tab so the first radio-tab
+  // animation already shows real artwork
+  setTimeout(fetchRadioMeta, 500);
+}
 function startRadioMeta() {
   stopRadioMeta();
-  let lastKey = '';
-  const fetchMeta = async () => {
-    const st = S.state;
-    if (!st) return;
-    const ids = (st.radios || []).map((r) => r.id).join(',');
-    try {
-      const j = await api('/radio/meta?ids=' + ids);
-      const meta = j.meta || {};
-      const key = JSON.stringify(meta);
-      if (key === lastKey) return; // nothing changed → don't rebuild the cards
-      lastKey = key;
-      S.radioMeta = meta;
-      renderRadios();
-    } catch {}
-  };
-  fetchMeta();
-  S.radioTimer = setInterval(fetchMeta, 12000);
+  fetchRadioMeta();
+  S.radioTimer = setInterval(fetchRadioMeta, 12000);
 }
 function stopRadioMeta() { if (S.radioTimer) { clearInterval(S.radioTimer); S.radioTimer = null; } }
 $('#radio-add').addEventListener('click', async () => {

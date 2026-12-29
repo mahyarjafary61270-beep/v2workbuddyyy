@@ -103,6 +103,7 @@ class NovaBot {
 		};
 		this.lastPlayCmd = 0;
 		this.stopRequested = false;
+		this.lastError = null;
 		this.resolving = new Set(); // debounce identical simultaneous resolutions
 	}
 
@@ -138,26 +139,32 @@ class NovaBot {
 			this.lastPlayCmd = Date.now();
 			this.stopRequested = false;
 			await this.engine.use('play', item.url);
+			this.lastError = null;
 			this.state.current = item;
 			this.trackStats(item);
 			this.broadcast({ type: 'song' });
 			if (replyTo) await this.reply(replyTo.target, replyTo.clid, FA.scPlaying(item.title + (item.artist ? ' — ' + item.artist : '')));
+			return true;
 		} catch (e) {
+			this.lastError = e.message;
 			this.log('play failed: ' + e.message);
 			if (replyTo) await this.reply(replyTo.target, replyTo.clid, 'پخش ناموفق بود: ' + e.message);
+			return false;
 		}
 	}
 
 	async resolveAndPlay(item, replyTo) {
 		const key = item.id || item.title;
-		if (this.resolving.has(key)) return;
+		if (this.resolving.has(key)) return false;
 		this.resolving.add(key);
 		try {
 			const playable = await media.resolveItem(item);
-			await this.playNow({ ...item, url: playable.url, title: item.title || playable.title, cover: item.cover || playable.cover }, replyTo);
+			return await this.playNow({ ...playable, title: item.title || playable.title, cover: item.cover || playable.cover }, replyTo);
 		} catch (e) {
+			this.lastError = e.message;
 			this.log('resolve failed for «' + (item.title || item.id || '?') + '»: ' + e.message);
 			if (replyTo) await this.reply(replyTo.target, replyTo.clid, FA.notFound(item.title || ''));
+			return false;
 		} finally {
 			this.resolving.delete(key);
 		}
@@ -242,11 +249,16 @@ class NovaBot {
 	// ── engine events (from NovaRelay) ─────────────────────────────
 	async onSongEvent(payload) {
 		if (payload.type === 'song_start') {
-			const meaningful = payload.title && payload.title !== 'unknown';
+			// The panel now hands the engine a direct stream URL, so the engine's own
+			// "title" is often just that URL — never let it overwrite the nice title
+			// the panel already resolved (artist/title/cover) for the current item.
+			const cur = this.state.current || {};
+			const incoming = payload.title ? String(payload.title).trim() : '';
+			const meaningful = incoming && incoming !== 'unknown' && !/^https?:\/\//i.test(incoming);
 			this.state.current = {
-				...(this.state.current || {}),
-				title: meaningful ? payload.title : (this.state.current && this.state.current.title) || 'در حال پخش',
-				url: payload.link || (this.state.current && this.state.current.url) || null,
+				...cur,
+				title: meaningful ? incoming : (cur.title || incoming || 'در حال پخش'),
+				url: payload.link || cur.url || null,
 			};
 			this.state.lastSongStart = Date.now();
 			this.broadcast({ type: 'song' });
@@ -351,7 +363,7 @@ class NovaBot {
 			await this.reply(who.target, who.clid, '📻 «' + res.title + '» با ' + res.items.length + ' آهنگ شروع شد و بقیه در صف هستند.');
 			return;
 		}
-		await this.playNow({ id: 'url:' + url, title: urlTitle(url), artist: '', url, source: 'url' }, who);
+		await this.resolveAndPlay({ id: 'url:' + url, title: urlTitle(url), artist: '', url, source: media.sourceOfUrl(url) }, who);
 	}
 
 	async cmdSoundCloud(arg, who) {
@@ -361,7 +373,7 @@ class NovaBot {
 			const results = await media.search(arg, 'soundcloud', 1);
 			if (!results.length) return await this.reply(who.target, who.clid, FA.notFound(arg));
 			const r = results[0];
-			await this.playNow({ id: r.id, title: r.title, artist: r.artist, url: r.url, cover: r.cover, source: 'soundcloud', duration: r.duration }, who);
+			await this.resolveAndPlay({ id: r.id, title: r.title, artist: r.artist, url: r.url, cover: r.cover, source: 'soundcloud', duration: r.duration }, who);
 		} catch (e) {
 			await this.reply(who.target, who.clid, FA.notFound(arg));
 		}
@@ -377,8 +389,8 @@ class NovaBot {
 		const radio = findRadio(arg, this.store);
 		if (!radio) return await this.reply(who.target, who.clid, FA.radioNotFound(arg));
 		this.state.lastRadioId = radio.id;
-		await this.playNow({ id: 'radio:' + radio.id, title: radio.name, artist: 'رادیو', url: radio.url, source: 'radio', cover: null }, null);
-		await this.reply(who.target, who.clid, FA.radioPlaying(radio.name));
+		const ok = await this.playNow({ id: 'radio:' + radio.id, title: radio.name, artist: 'رادیو', url: radio.url, source: 'radio', cover: null }, null);
+		await this.reply(who.target, who.clid, ok ? FA.radioPlaying(radio.name) : ('پخش رادیو ناموفق بود: ' + (this.lastError || '')));
 	}
 
 	async cmdCome(who) {

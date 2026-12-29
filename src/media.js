@@ -38,8 +38,14 @@ function entryCover(e) {
 
 function mapEntry(e, source) {
 	if (!e || !e.title) return null;
-	let url = e.url || e.webpage_url || (e.id && source === 'youtube' ? 'https://www.youtube.com/watch?v=' + e.id : e.id) || '';
+	// NOTE: flat-playlist entries for SoundCloud expose an `api.soundcloud.com` URL in
+	// `url` — only `webpage_url` is a real, resolvable track page.
+	let url = e.webpage_url || e.url || (e.id && source === 'youtube' ? 'https://www.youtube.com/watch?v=' + e.id : e.id) || '';
 	if (source === 'youtube' && e.id && !/youtube\.com|youtu\.be/.test(url)) url = 'https://www.youtube.com/watch?v=' + e.id;
+	if (source === 'soundcloud' && /api\.soundcloud\.com/.test(url)) {
+		// last resort: rebuild from uploader + id if webpage_url was missing
+		url = e.uploader_url ? (e.uploader_url.replace(/\/$/, '') + '/t' + e.id) : url;
+	}
 	return {
 		id: source + ':' + (e.id || e.url || e.title),
 		title: String(e.title),
@@ -181,25 +187,159 @@ async function spotifyEmbedFallback(type, id) {
 }
 
 // ────────────────────────────────────────────────────────────────
-//  Resolve a queued/spotify item to a playable URL via yt-dlp
+//  Resolve a queued/search/spotify item to a DIRECT playable stream URL
+//  The panel's yt-dlp does the extraction (modern yt-dlp), so the old
+//  engine never has to resolve YouTube/SoundCloud pages itself.
 // ────────────────────────────────────────────────────────────────
+function ytDlpText(args, timeoutMs = 30000) {
+	return new Promise((resolve, reject) => {
+		let out = '', err = '', done = false;
+		const child = spawn(YTDLP_BIN, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+		const timer = setTimeout(() => {
+			if (!done) { done = true; try { child.kill('SIGKILL'); } catch {} reject(new Error('yt-dlp timeout')); }
+		}, timeoutMs);
+		child.stdout.on('data', (d) => { out += d; });
+		child.stderr.on('data', (d) => { err += d; });
+		child.on('error', (e) => { if (!done) { done = true; clearTimeout(timer); reject(e); } });
+		child.on('close', (code) => {
+			if (done) return;
+			done = true; clearTimeout(timer);
+			if (code === 0 && out.trim()) return resolve(out.trim());
+			const lastLine = String(err).trim().split(/\r?\n/).filter(Boolean).pop() || ('exit ' + code);
+			reject(new Error('yt-dlp: ' + lastLine.slice(-180)));
+		});
+	});
+}
+
+function sourceOfUrl(u) {
+	const s = String(u || '');
+	if (/youtube\.com|youtu\.be/i.test(s)) return 'youtube';
+	if (/soundcloud\.com/i.test(s)) return 'soundcloud';
+	if (/spotify\.com|spotify:/i.test(s)) return 'spotify';
+	return 'url';
+}
+
+// links that ffmpeg can play directly — nothing to extract
+function isDirectStreamUrl(url) {
+	const s = String(url || '');
+	if (/\.(mp3|aac|m4a|ogg|opus|wav|flac|m3u8|mpd)(\?|#|$)/i.test(s)) return true;
+	if (/\/(stream|listen|live|radio)(\/|\?|$)/i.test(s)) return true;
+	return false;
+}
+
+const streamCache = new Map(); // page url / item key → { url, exp }
+const STREAM_TTL = 25 * 60 * 1000;
+
+async function resolveStream(pageUrl, cacheKey) {
+	const key = cacheKey || pageUrl;
+	const hit = streamCache.get(key);
+	if (hit && hit.exp > Date.now()) return hit.url;
+
+	const base = ['-f', 'bestaudio/best', '--no-playlist', '--no-warnings', '-g', '--', pageUrl];
+	const attempts = [base];
+	if (/youtube\.com|youtu\.be/i.test(pageUrl)) {
+		// datacenter IPs often get "Sign in to confirm you're not a bot" on the default
+		// web client — try the TV / iOS clients as fallbacks
+		attempts.push(['-f', 'bestaudio/best', '--no-playlist', '--no-warnings', '--extractor-args', 'youtube:player_client=tv,web_safari', '-g', '--', pageUrl]);
+		attempts.push(['-f', 'bestaudio/best', '--no-playlist', '--no-warnings', '--extractor-args', 'youtube:player_client=ios,android', '-g', '--', pageUrl]);
+	}
+	let lastErr = null;
+	for (const args of attempts) {
+		try {
+			const out = await ytDlpText(args, 30000);
+			const first = out.split(/\r?\n/).map((s) => s.trim()).find((s) => /^https?:\/\//i.test(s));
+			if (!first) { lastErr = new Error('yt-dlp returned no stream url'); continue; }
+			streamCache.set(key, { url: first, exp: Date.now() + STREAM_TTL });
+			if (streamCache.size > 400) streamCache.delete(streamCache.keys().next().value);
+			return first;
+		} catch (e) {
+			lastErr = e;
+		}
+	}
+	throw lastErr || new Error('stream resolve failed');
+}
+
 const resolveCache = new Map();
 
+function cleanQuery(item) {
+	return ((item.artist ? item.artist + ' ' : '') + (item.title || '')).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+async function resolveViaSearch(query, mode, n = 1) {
+	const prefix = mode === 'soundcloud' ? 'scsearch' : 'ytsearch';
+	const data = await ytDlpJson(['-J', '--flat-playlist', '--no-warnings', '--', prefix + n + ':' + query]);
+	const entries = Array.isArray(data) ? data : (data.entries || []);
+	return entries.map((e) => mapEntry(e, mode === 'soundcloud' ? 'soundcloud' : 'youtube')).filter(Boolean);
+}
+
 async function resolveItem(item) {
-	if (item.url) return item;
-	const key = item.id || (item.artist + ' - ' + item.title);
-	const hit = resolveCache.get(key);
+	if (!item) throw new Error('no item');
+	// radio / direct stream items are handed to the engine untouched
+	if (item.source === 'radio') return item;
+	const cacheKey = item.id || item.url || ((item.artist || '') + ' - ' + (item.title || ''));
+	const hit = resolveCache.get(cacheKey);
 	if (hit && hit.exp > Date.now()) return hit.value;
-	const q = (item.artist ? item.artist + ' ' : '') + item.title;
-	const data = await ytDlpJson(['-J', '--flat-playlist', '--no-warnings', 'ytsearch1:' + q]);
-	const entries = (data.entries || []);
-	if (!entries.length) throw new Error('no playable result for «' + q + '»');
-	const mapped = mapEntry(entries[0], 'youtube');
-	mapped.artist = item.artist;
-	mapped.cover = mapped.cover || item.cover || null;
-	resolveCache.set(key, { value: mapped, exp: Date.now() + 6 * 3600 * 1000 });
+
+	const query = cleanQuery(item);
+	let directUrl = null;
+	let lastErr = null;
+
+	const tryResolve = async (url) => {
+		if (!url) return null;
+		if (isDirectStreamUrl(url)) return url;
+		try { return await resolveStream(url, cacheKey); }
+		catch (e) { lastErr = e; return null; }
+	};
+
+	// 1) the item's own url (search result / pasted link)
+	const pageUrl = item.url || null;
+	if (pageUrl) {
+		directUrl = await tryResolve(pageUrl);
+		// generic pasted link we could not extract: let the engine try the raw url
+		if (!directUrl && (!item.source || item.source === 'url')) directUrl = pageUrl;
+	}
+
+	// 2) url-less item (spotify): find the matching YouTube video first
+	if (!directUrl && !pageUrl && query) {
+		try {
+			const yt = (await resolveViaSearch(query, 'youtube', 1))[0];
+			if (yt && yt.url) directUrl = await tryResolve(yt.url);
+		} catch (e) { lastErr = e; }
+	}
+
+	// 3) fallback: search SoundCloud for the same track — YouTube regularly blocks
+	//    datacenter IPs ("Sign in to confirm you're not a bot") while SoundCloud works.
+	//    Try a few results because some SoundCloud tracks are DRM protected.
+	if (!directUrl && query) {
+		const scQuery = item.source === 'spotify' ? query : (item.title || query);
+		try {
+			const candidates = await resolveViaSearch(scQuery, 'soundcloud', 5);
+			for (const sc of candidates) {
+				if (!sc || !sc.url) continue;
+				try {
+					const u = await resolveStream(sc.url, 'sc:' + sc.id);
+					if (u) {
+						directUrl = u;
+						if (!item.cover && sc.cover) item = { ...item, cover: sc.cover };
+						break;
+					}
+				} catch (e) { lastErr = e; }
+			}
+		} catch (e) { lastErr = e; }
+	}
+
+	if (!directUrl) throw lastErr || new Error('no playable stream found');
+
+	const value = {
+		...item,
+		url: directUrl,
+		title: item.title || query || pageUrl,
+		artist: item.artist || '',
+		cover: item.cover || null,
+	};
+	resolveCache.set(cacheKey, { value, exp: Date.now() + STREAM_TTL });
 	if (resolveCache.size > 500) resolveCache.delete(resolveCache.keys().next().value);
-	return mapped;
+	return value;
 }
 
 // ────────────────────────────────────────────────────────────────
@@ -288,6 +428,6 @@ async function radioNowPlaying(url) {
 }
 
 module.exports = {
-	search, spotifyResource, parseSpotifyLink, resolveItem,
-	icyMeta, itunesCover, radioNowPlaying, ytDlpJson,
+	search, spotifyResource, parseSpotifyLink, resolveItem, resolveStream,
+	icyMeta, itunesCover, radioNowPlaying, ytDlpJson, sourceOfUrl, isDirectStreamUrl,
 };

@@ -162,23 +162,38 @@ function buildRoutes(ctx) {
 
 	// playback controls
 	r.post('/play', async (req, res) => {
-		const { url } = req.body || {};
+		const b = req.body || {};
+		const url = b.url;
 		if (!url) return res.status(400).json({ error: 'no url' });
-		const sp = media.parseSpotifyLink(url);
-		if (sp) {
-			const resource = await media.spotifyResource(url);
-			if (!resource || !resource.items || !resource.items.length) return res.status(422).json({ error: 'spotify resolve failed' });
-			store.set('queue', []);
-			if (resource.items.length === 1) {
-				await bot.resolveAndPlay(resource.items[0], null);
-			} else {
-				await bot.resolveAndPlay(resource.items[0], null);
+		try {
+			const sp = media.parseSpotifyLink(url);
+			if (sp) {
+				const resource = await media.spotifyResource(url);
+				if (!resource || !resource.items || !resource.items.length) return res.status(422).json({ error: 'spotify resolve failed' });
+				store.set('queue', []);
+				const ok = await bot.resolveAndPlay(resource.items[0], null);
+				if (!ok) return res.status(502).json({ error: bot.lastError || 'play failed' });
 				for (const it of resource.items.slice(1)) bot.enqueue(it);
+				return res.json({ ok: true, playlist: resource.title, count: resource.items.length });
 			}
-			return res.json({ ok: true, playlist: resource.title, count: resource.items.length });
+			// search results / pasted links: keep the metadata the client already has,
+			// resolve to a direct stream URL in the panel (yt-dlp) and report failures
+			// instead of silently doing nothing
+			const item = {
+				id: b.id || ('url:' + url),
+				title: b.title || niceUrlTitle(url),
+				artist: b.artist || '',
+				cover: b.cover || null,
+				duration: b.duration || null,
+				url,
+				source: b.source || media.sourceOfUrl(url),
+			};
+			const ok = await bot.resolveAndPlay(item, null);
+			if (!ok) return res.status(502).json({ error: bot.lastError || 'play failed' });
+			res.json({ ok: true });
+		} catch (e) {
+			res.status(502).json({ error: e.message });
 		}
-		await bot.playNow({ id: 'url:' + url, title: niceUrlTitle(url), artist: '', url, source: 'url' }, null);
-		res.json({ ok: true });
 	});
 
 	r.post('/control', async (req, res) => {
@@ -354,7 +369,8 @@ function buildRoutes(ctx) {
 		const pl = store.get('playlists').find((p) => p.id === req.params.id);
 		if (!pl || !pl.items.length) return res.status(404).json({ error: 'empty' });
 		store.set('queue', []);
-		await bot.resolveAndPlay(pl.items[0], null);
+		const ok = await bot.resolveAndPlay(pl.items[0], null);
+		if (!ok) return res.status(502).json({ error: bot.lastError || 'play failed' });
 		for (const it of pl.items.slice(1)) bot.enqueue(it);
 		res.json({ ok: true, count: pl.items.length });
 	});
@@ -376,7 +392,8 @@ function buildRoutes(ctx) {
 		const radio = allRadios(store).find((x) => x.id === (req.body || {}).id);
 		if (!radio) return res.status(404).json({ error: 'no radio' });
 		bot.state.lastRadioId = radio.id;
-		await bot.playNow({ id: 'radio:' + radio.id, title: radio.name, artist: 'رادیو', url: radio.url, source: 'radio' }, null);
+		const ok = await bot.playNow({ id: 'radio:' + radio.id, title: radio.name, artist: 'رادیو', url: radio.url, source: 'radio' }, null);
+		if (!ok) return res.status(502).json({ error: bot.lastError || 'radio failed' });
 		res.json({ ok: true });
 	});
 	r.get('/radio/meta', async (req, res) => {

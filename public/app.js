@@ -996,7 +996,6 @@ function radioCard(r) {
   return `
   <div class="radio-card" data-radio="${esc(r.id)}">
     <div class="rc-glow"></div>
-    <div class="rc-spot"></div>
     ${r.custom ? `<button class="btn btn-ghost btn-xs ico-btn danger rc-del" data-rdel="${esc(r.id)}" title="حذف رادیو" aria-label="حذف رادیو">${ICO.x}</button>` : ''}
     <div class="rc-head">
       <div class="rc-art"><img class="rc-cover" src="/assets/logo.png" alt="" onerror="this.onerror=null;this.src='/assets/logo.png'"></div>

@@ -354,12 +354,6 @@ main.main { width: var(--shell-w); margin: 0 auto; padding: 14px 0 0; flex: 1 0 
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 42%, rgba(180, 255, 215, .55)), transparent);
   opacity: .8; pointer-events: none;
 }
-.card::after {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
-  background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--accent) 10%, transparent), transparent 45%);
-  transition: opacity .4s;
-}
-.card:hover::after { opacity: 1; }
 .card:hover {
   border-color: color-mix(in srgb, var(--accent) 32%, rgba(160, 255, 200, .13));
   box-shadow: 0 34px 80px -40px rgba(0, 0, 0, .98), 0 0 46px -26px color-mix(in srgb, var(--accent) 60%, transparent), inset 0 1px 0 rgba(255, 255, 255, .08);
@@ -791,11 +785,6 @@ body.q-dragging * { cursor: grabbing !important; }
   filter: blur(24px); opacity: .18; transition: opacity .45s ease, transform .6s var(--ease);
 }
 .radio-card:hover .rc-glow { opacity: .55; transform: scale(1.15) translate(-8px, 8px); }
-.radio-card .rc-spot {
-  position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s;
-  background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 20%), color-mix(in srgb, var(--accent) 17%, transparent), transparent 46%);
-}
-.radio-card:hover .rc-spot { opacity: 1; }
 .radio-card:hover {
   border-color: color-mix(in srgb, var(--accent) 48%, transparent);
   box-shadow: 0 34px 70px -34px rgba(0, 0, 0, .98), 0 0 54px -18px color-mix(in srgb, var(--accent) 65%, transparent), inset 0 1px 0 rgba(255, 255, 255, .08);

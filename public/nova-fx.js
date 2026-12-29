@@ -193,7 +193,7 @@
     }
   }
 
-  /* ── pointer driven effects: 3D radio card tilt + card spotlight ── */
+  /* ── pointer driven effects: 3D radio card tilt ── */
   function bindPointer() {
     let lastEv = null;
 
@@ -216,15 +216,7 @@
           const y = Math.max(0, Math.min(1, (lastEv.clientY - r.top) / r.height));
           card.style.setProperty('--ry', ((x - 0.5) * 13).toFixed(2) + 'deg');
           card.style.setProperty('--rx', ((0.5 - y) * 11).toFixed(2) + 'deg');
-          card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
-          card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
           card.style.transitionDuration = '.14s, .35s, .45s';
-        }
-        const box = t.closest('.card');
-        if (box) {
-          const r = box.getBoundingClientRect();
-          box.style.setProperty('--mx', (((lastEv.clientX - r.left) / r.width) * 100).toFixed(1) + '%');
-          box.style.setProperty('--my', (((lastEv.clientY - r.top) / r.height) * 100).toFixed(1) + '%');
         }
       });
     }, { passive: true });

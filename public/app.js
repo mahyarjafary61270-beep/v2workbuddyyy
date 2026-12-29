@@ -87,10 +87,31 @@ async function api(path, opts = {}) {
 
 function toast(msg) {
   const t = $('#toast');
+  if (!t) return;
   t.textContent = msg;
   t.hidden = false;
+  t.classList.remove('out');
   clearTimeout(t._tm);
-  t._tm = setTimeout(() => { t.hidden = true; }, 3200);
+  clearTimeout(t._t2);
+  t._tm = setTimeout(() => {
+    t.classList.add('out');
+    t._t2 = setTimeout(() => { t.hidden = true; t.classList.remove('out'); }, 230);
+  }, 3000);
+}
+
+/* async button feedback: spinner + disabled until the request settles */
+function withPending(btn, fn) {
+  if (!btn || btn.classList.contains('pending')) return;
+  btn.classList.add('pending');
+  btn.setAttribute('aria-busy', 'true');
+  Promise.resolve().then(fn).catch(() => {}).finally(() => {
+    btn.classList.remove('pending');
+    btn.removeAttribute('aria-busy');
+  });
+}
+function switchTab(name) {
+  const b = document.querySelector('.tab[data-tab="' + name + '"]');
+  if (b) b.click();
 }
 
 /* ─────────────────────────── state ─────────────────────────── */
@@ -136,13 +157,18 @@ function showView(name) {
 /* ─────────────────────────── login ─────────────────────────── */
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const btn = e.target.querySelector('button[type="submit"]');
+  if (btn && btn.classList.contains('pending')) return;
   $('#login-error').hidden = true;
+  if (btn) btn.classList.add('pending');
   try {
     await api('/login', { method: 'POST', body: { password: $('#login-pass').value } });
     enterApp();
   } catch (err) {
     $('#login-error').textContent = err.message === 'bad_password' ? 'رمز اشتباه است.' : err.message;
     $('#login-error').hidden = false;
+  } finally {
+    if (btn) btn.classList.remove('pending');
   }
 });
 $('#logout-btn').addEventListener('click', async () => {
@@ -176,7 +202,7 @@ function wizErr(msg) {
   el.textContent = msg;
   el.hidden = !msg;
 }
-$('#wiz-finish').addEventListener('click', async () => {
+$('#wiz-finish').addEventListener('click', () => withPending($('#wiz-finish'), async () => {
   wizErr('');
   try {
     await api('/setup', {
@@ -196,12 +222,13 @@ $('#wiz-finish').addEventListener('click', async () => {
   } catch (err) {
     wizErr(err.message === 'bad_code' ? 'کد فعال‌سازی اشتباه است.' : err.message);
   }
-});
+}));
 
 /* ─────────────────────────── app + SSE ─────────────────────────── */
 let sse = null;
 function enterApp() {
   showView('app');
+  if (!S.state) { const d = $('.dash'); if (d) d.classList.add('is-loading'); }
   refreshState();
   prefetchRadioMeta();
 }
@@ -229,6 +256,8 @@ async function refreshState(soft) {
   try {
     const st = await api('/state');
     S.state = st;
+    const dash = $('.dash');
+    if (dash) dash.classList.remove('is-loading');
     if (stateReadyResolve) { stateReadyResolve(); stateReadyResolve = null; }
     renderAll();
   } catch (e) {
@@ -399,8 +428,10 @@ $('#ctl-volume').addEventListener('change', (e) => {
   volumeDrag = false;
   api('/control', { method: 'POST', body: { action: 'volume', value: e.target.value } }).catch(toastErr);
 });
-$('#btn-connect').addEventListener('click', () => api('/bot', { method: 'POST', body: { action: 'connect' } }).then(() => toast('در حال اتصال…')).catch(toastErr));
-$('#btn-disconnect').addEventListener('click', () => api('/bot', { method: 'POST', body: { action: 'disconnect' } }).then(() => toast('بات قطع شد')).catch(toastErr));
+$('#btn-connect').addEventListener('click', () => withPending($('#btn-connect'), () =>
+  api('/bot', { method: 'POST', body: { action: 'connect' } }).then(() => toast('در حال اتصال…')).catch(toastErr)));
+$('#btn-disconnect').addEventListener('click', () => withPending($('#btn-disconnect'), () =>
+  api('/bot', { method: 'POST', body: { action: 'disconnect' } }).then(() => toast('بات قطع شد')).catch(toastErr)));
 
 function toastErr(e) { toast('خطا: ' + e.message); }
 
@@ -430,13 +461,21 @@ function renderQueue() {
   $('#queue-count').textContent = fa(q.length);
   if (queueDrag && queueDrag.active) return; // keep the list stable under the user's finger
   const ul = $('#queue-list');
-  if (!q.length) { setHTML(ul, `<li class="empty queue-empty">${ICO.queue}<span>صف خالی است — از تب جستجو یا چت بات پرش کن</span></li>`); return; }
+  if (!q.length) {
+    setHTML(ul, `<li class="empty empty-lg queue-empty"><span class="empty-ico">${ICO.queue}</span><b>صف خالی است</b><span class="empty-sub">از تب جستجو یا چت بات آهنگ اضافه کن تا اینجا صف بچیند.</span><button class="btn btn-ghost btn-xs empty-act" type="button" data-goto="search">${ICO.search}<span>رفتن به جستجو</span></button></li>`);
+    return;
+  }
   setHTML(ul, q.map(queueRowHtml).join(''));
 }
 $('#queue-list').addEventListener('click', async (e) => {
   if (queueDragAt && Date.now() - queueDragAt < 350) return; // the tap was the end of a drag
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.goto) {
+    switchTab(b.dataset.goto);
+    if (b.dataset.goto === 'search') setTimeout(() => { const inp = $('#search-input'); if (inp) inp.focus({ preventScroll: true }); }, 90);
+    return;
+  }
   const i = +(b.dataset.qplay ?? b.dataset.qdel ?? b.dataset.qup ?? b.dataset.qdown);
   const q = S.state.queue || [];
   try {
@@ -453,7 +492,8 @@ $('#queue-list').addEventListener('click', async (e) => {
     refreshState(true);
   } catch (err) { toastErr(err); }
 });
-$('#queue-clear').addEventListener('click', () => api('/queue', { method: 'DELETE' }).then(refreshState).catch(toastErr));
+$('#queue-clear').addEventListener('click', () => withPending($('#queue-clear'), () =>
+  api('/queue', { method: 'DELETE' }).then(() => { toast('صف پخش پاک شد'); refreshState(true); }).catch(toastErr)));
 
 /* ── queue: reorder rows by hand (mouse + touch) ── */
 function qItems(ul) { return [...ul.children].filter((el) => el.classList.contains('queue-item')); }
@@ -624,7 +664,7 @@ function renderListeners() {
   const list = st.listeners || [];
   setHTML(ul, list.length
     ? list.map((c) => `<li>${esc(c.name || '؟')}</li>`).join('')
-    : '<li class="empty">کسی در کانال بات نیست</li>');
+    : `<li class="empty">${ICO.headphones}<span>کسی در کانال بات نیست</span></li>`);
 }
 function renderStats() {
   const stats = (S.state && S.state.stats) || {};
@@ -702,11 +742,21 @@ $('#search-btn').addEventListener('click', () => {
 $('#search-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#search-btn').click(); });
 $('#search-sort').addEventListener('change', () => renderSearchResults());
 
+function skeletonResults(n = 6) {
+  return Array.from({ length: n }, () => `
+    <div class="result sk-result" aria-hidden="true">
+      <span class="sk-art"></span>
+      <div class="meta"><span class="sk-line w60"></span><span class="sk-line w40"></span><span class="sk-line w25"></span></div>
+    </div>`).join('');
+}
+
 async function doSearch(q) {
   const statusEl = $('#search-status');
+  const btn = $('#search-btn');
   statusEl.hidden = false;
   statusEl.textContent = 'در حال جستجو…';
-  setHTML($('#search-results'), '');
+  setHTML($('#search-results'), skeletonResults());
+  if (btn) { btn.classList.add('pending'); btn.setAttribute('aria-busy', 'true'); }
   try {
     const j = await api('/search?tab=' + encodeURIComponent(S.searchTab) + '&q=' + encodeURIComponent(q));
     S.searchResults = j.results || [];
@@ -714,7 +764,10 @@ async function doSearch(q) {
     $('#sort-row').hidden = S.searchTab === 'spotify';
     renderSearchResults();
   } catch (err) {
+    setHTML($('#search-results'), '');
     statusEl.textContent = 'جستجو ناموفق: ' + err.message;
+  } finally {
+    if (btn) { btn.classList.remove('pending'); btn.removeAttribute('aria-busy'); }
   }
 }
 
@@ -730,7 +783,7 @@ function renderSearchResults() {
   const box = $('#search-results');
   const arr = sortedResults();
   if (!arr.length) {
-    setHTML(box, '<p class="empty" style="grid-column:1/-1">نتیجه‌ای نیست — عبارت دیگری را امتحان کن.</p>');
+    setHTML(box, `<div class="empty empty-lg" style="grid-column:1/-1"><span class="empty-ico">${ICO.search}</span><b>نتیجه‌ای پیدا نشد</b><span class="empty-sub">عبارت دیگری را امتحان کن یا منبع جستجو را عوض کن.</span></div>`);
     return;
   }
   setHTML(box, arr.map((r, i) => {
@@ -1057,7 +1110,9 @@ function patchRadioCard(r) {
 function buildRadioGrid(grid, list, emptyText) {
   if (!grid) return;
   if (!list.length) {
-    setHTML(grid, `<p class="empty" style="grid-column:1/-1">${emptyText}</p>`);
+    const title = emptyText ? 'هنوز رادیوی شخصی نداری' : 'رادیویی موجود نیست';
+    const sub = emptyText ? 'نام و لینک استریم را پایین وارد کن و «افزودن» را بزن.' : '';
+    setHTML(grid, `<p class="empty empty-lg" style="grid-column:1/-1"><span class="empty-ico">${ICO.radio}</span><b>${title}</b>${sub ? `<span class="empty-sub">${sub}</span>` : ''}</p>`);
     return;
   }
   setHTML(grid, list.map((r) => radioCard(r)).join(''));
@@ -1155,7 +1210,7 @@ function startRadioMeta() {
   S.radioTimer = setInterval(fetchRadioMeta, 12000);
 }
 function stopRadioMeta() { if (S.radioTimer) { clearInterval(S.radioTimer); S.radioTimer = null; } }
-$('#radio-add').addEventListener('click', async () => {
+$('#radio-add').addEventListener('click', () => withPending($('#radio-add'), async () => {
   const name = $('#radio-name').value.trim();
   const url = $('#radio-url').value.trim();
   if (!name || !/^https?:\/\//.test(url)) return toast('نام و لینک استریم معتبر بده');
@@ -1165,7 +1220,7 @@ $('#radio-add').addEventListener('click', async () => {
     toast('رادیو اضافه شد');
     refreshState(true);
   } catch (err) { toastErr(err); }
-});
+}));
 
 /* ─────────────────────────── playlists ─────────────────────────── */
 function renderPlaylists() {
@@ -1179,7 +1234,7 @@ function renderPlaylists() {
         <button class="btn btn-ghost btn-xs ico-btn" data-plplay="${p.id}" title="پخش پلی‌لیست" aria-label="پخش پلی‌لیست">${ICO.play}</button>
         <button class="btn btn-ghost btn-xs ico-btn danger" data-pldel="${p.id}" title="حذف پلی‌لیست" aria-label="حذف پلی‌لیست">${ICO.x}</button>
       </li>`).join('')
-    : '<li class="empty">پلی‌لیستی نداری — یکی بساز</li>');
+    : `<li class="empty empty-lg"><span class="empty-ico">${ICO.list}</span><b>پلی‌لیستی نداری</b><span class="empty-sub">از فرم بالا یکی بساز تا آهنگ‌هایت را جمع کنی.</span></li>`);
   renderPlaylistDetail();
 }
 function renderPlaylistDetail() {
@@ -1187,7 +1242,10 @@ function renderPlaylistDetail() {
   setHTML($('#pl-detail-title'), pl ? ICO.list + '<span>' + esc(pl.name) + '</span>' : 'یک پلی‌لیست را انتخاب کن');
   $('#pl-add-row').hidden = !pl;
   const ul = $('#pl-items');
-  if (!pl) { setHTML(ul, ''); return; }
+  if (!pl) {
+    setHTML(ul, `<li class="empty empty-lg"><span class="empty-ico">${ICO.list}</span><b>هنوز پلی‌لیستی باز نکردی</b><span class="empty-sub">از ستون کنار یک پلی‌لیست را انتخاب کن یا یکی بساز تا آهنگ‌هایش اینجا بیاید.</span></li>`);
+    return;
+  }
   const items = Array.isArray(pl.items) ? pl.items : [];
   setHTML(ul, items.length
     ? items.map((it, i) => `
@@ -1201,7 +1259,7 @@ function renderPlaylistDetail() {
           <button class="btn btn-ghost btn-xs ico-btn danger" data-itdel="${i}" title="حذف از پلی‌لیست" aria-label="حذف">${ICO.x}</button>
         </div>
       </li>`).join('')
-    : '<li class="empty">خالی است — از تب جستجو یا ایمپورت اسپاتیفای پرش کن</li>');
+    : `<li class="empty empty-lg"><span class="empty-ico">${ICO.list}</span><b>این پلی‌لیست خالی است</b><span class="empty-sub">از تب جستجو آهنگ اضافه کن یا از اسپاتیفای ایمپورت بگیر.</span></li>`);
 }
 $('#pl-list').addEventListener('click', async (e) => {
   const play = e.target.closest('[data-plplay]');
@@ -1247,16 +1305,17 @@ async function botPlayOrResolve(item) {
   if (j && j.items && j.items[0]) return botPlay(j.items[0]);
   throw new Error('قابل پخش نیست');
 }
-$('#pl-add').addEventListener('click', async () => {
+$('#pl-add').addEventListener('click', () => withPending($('#pl-add'), async () => {
   const name = $('#pl-name').value.trim();
   if (!name) return toast('نام پلی‌لیست را بنویس');
   try {
     await api('/playlists', { method: 'POST', body: { name } });
     $('#pl-name').value = '';
+    toast('پلی‌لیست ساخته شد');
     refreshState(true);
   } catch (err) { toastErr(err); }
-});
-$('#pl-import').addEventListener('click', async () => {
+}));
+$('#pl-import').addEventListener('click', () => withPending($('#pl-import'), async () => {
   const link = $('#pl-import-link').value.trim();
   if (!link) return toast('لینک اسپاتیفای را بده');
   toast('دارم از اسپاتیفای می‌خوانم…');
@@ -1268,7 +1327,7 @@ $('#pl-import').addEventListener('click', async () => {
     $('#pl-import-link').value = '';
     refreshState(true);
   } catch (err) { toastErr(err); }
-});
+}));
 
 /* ── likes ── */
 function renderLikes() {
@@ -1284,7 +1343,7 @@ function renderLikes() {
           <button class="btn btn-ghost btn-xs ico-btn danger" data-lkdel="${esc(it.id)}" title="حذف از لایک‌ها" aria-label="حذف">${ICO.x}</button>
         </div>
       </li>`).join('')
-    : `<li class="empty">${ICO.heart}<span>هنوز چیزی لایک نکردی</span></li>`);
+    : `<li class="empty empty-lg"><span class="empty-ico">${ICO.heart}</span><b>هنوز چیزی لایک نکردی</b><span class="empty-sub">قلب آهنگ‌های محبوبت را در نتایج جستجو بزن تا اینجا جمع شوند.</span></li>`);
 }
 $('#like-list').addEventListener('click', async (e) => {
   const play = e.target.closest('[data-lkplay]');
@@ -1310,7 +1369,7 @@ function fillSettings() {
   $('#set-admins').value = (st.config.adminUids || []).join('\n');
   $('#set-come').value = st.config.comePolicy || 'all';
 }
-$('#set-save-conn').addEventListener('click', async () => {
+$('#set-save-conn').addEventListener('click', () => withPending($('#set-save-conn'), async () => {
   try {
     await api('/settings', {
       method: 'POST',
@@ -1324,8 +1383,8 @@ $('#set-save-conn').addEventListener('click', async () => {
     toast('ذخیره شد — بات دوباره وصل می‌شود');
     refreshState(true);
   } catch (err) { toastErr(err); }
-});
-$('#set-save-perm').addEventListener('click', async () => {
+}));
+$('#set-save-perm').addEventListener('click', () => withPending($('#set-save-perm'), async () => {
   try {
     await api('/settings', {
       method: 'POST',
@@ -1342,7 +1401,7 @@ $('#set-save-perm').addEventListener('click', async () => {
     toast('دسترسی‌ها ذخیره شد');
     refreshState(true);
   } catch (err) { toastErr(err); }
-});
+}));
 
 /* refresh settings tab when opened */
 $('#tabs').addEventListener('click', (e) => {
@@ -1354,16 +1413,25 @@ $('#tabs').addEventListener('click', (e) => {
   const modal = $('#about-modal');
   const btn = $('#about-btn');
   if (!modal || !btn) return;
+  let closing = false;
   const open = () => {
+    if (closing) return;
+    modal.classList.remove('closing');
     modal.hidden = false;
     document.body.classList.add('modal-open');
     const c = modal.querySelector('.about-close');
     if (c) c.focus({ preventScroll: true });
   };
   const close = () => {
-    if (modal.hidden) return;
-    modal.hidden = true;
-    document.body.classList.remove('modal-open');
+    if (modal.hidden || closing) return;
+    closing = true;
+    modal.classList.add('closing');
+    setTimeout(() => {
+      modal.hidden = true;
+      modal.classList.remove('closing');
+      document.body.classList.remove('modal-open');
+      closing = false;
+    }, 200);
   };
   btn.addEventListener('click', open);
   modal.addEventListener('click', (e) => { if (e.target.closest('[data-about-close]')) close(); });
@@ -1390,7 +1458,16 @@ $('#tabs').addEventListener('click', (e) => {
     open = !open;
     apply(open);
     try { localStorage.setItem(KEY, open ? '1' : '0'); } catch {}
-    if (open) { const c = $('#console'); if (c) c.scrollTop = c.scrollHeight; }
+    if (open) {
+      const c = $('#console'); if (c) c.scrollTop = c.scrollHeight;
+      // make sure the opened terminal is not hidden under the sticky dock
+      setTimeout(() => {
+        const r = card.getBoundingClientRect();
+        const dockH = (($('#dock') && $('#dock').offsetHeight) || 0) + 24;
+        const over = r.bottom - (window.innerHeight - dockH);
+        if (over > 0) window.scrollBy({ top: Math.max(0, Math.min(over, r.top - 90)), behavior: 'smooth' });
+      }, 470);
+    }
   });
 })();
 

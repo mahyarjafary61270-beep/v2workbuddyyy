@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="/style.css?v=20">
+<link rel="stylesheet" href="/style.css?v=21">
 <script type="importmap">
 { "imports": { "three": "/vendor/three/build/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
 </script>
@@ -261,7 +261,13 @@
           </select>
         </div>
       </div>
-      <div id="search-results" class="results"></div>
+      <div id="search-results" class="results">
+        <div class="empty empty-lg" style="grid-column:1/-1">
+          <span class="empty-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.8 15.8 20.5 20.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <b>دنبال چه آهنگی هستی؟</b>
+          <span class="empty-sub">نام آهنگ یا خواننده را بنویس و جستجو را بزن؛ از ساندکلاد، یوتیوب یا اسپاتیفای.</span>
+        </div>
+      </div>
       <p id="search-status" class="hint" hidden></p>
     </div>
 
@@ -352,7 +358,7 @@
   </main>
 
   <!-- نوتیفیکیشن -->
-  <div class="toast" id="toast" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <!-- پخش‌کنندهٔ چسبان (Dock) -->
   <aside class="dock" id="dock" aria-label="پخش‌کننده موزیک">
@@ -461,7 +467,8 @@
 
 <script src="/nova-fx.js?v=15"></script>
 <script src="/nova-cursor.js?v=3"></script>
-<script src="/app.js?v=16"></script>
+<script src="/nova-polish.js?v=1"></script>
+<script src="/app.js?v=17"></script>
 <script type="module" src="/nova-album.js?v=11"></script>
 </body>
 </html>

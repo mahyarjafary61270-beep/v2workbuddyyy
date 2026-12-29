@@ -405,17 +405,15 @@ $('#btn-disconnect').addEventListener('click', () => api('/bot', { method: 'POST
 function toastErr(e) { toast('خطا: ' + e.message); }
 
 /* ── queue ── */
-function renderQueue() {
-  const st = S.state;
-  if (!st) return;
-  const q = st.queue || [];
-  $('#queue-count').textContent = fa(q.length);
-  const ul = $('#queue-list');
-  if (!q.length) { setHTML(ul, '<li class="empty">صف خالی است — از تب جستجو یا چت بات پرش کن</li>'); return; }
-  setHTML(ul, q.map((it, i) => `
-    <li>
-      <span class="idx">${fa(i + 1)}</span>
-      <img src="${esc(coverOf(it))}" onerror="this.src='/assets/logo.png'">
+let queueDrag = null;    // active pointer-drag state while reordering the queue by hand
+let queueDragAt = 0;     // timestamp of the last drag end (suppresses stray clicks)
+const Q_ROW_GAP = 7;     // must match .list gap in style.css
+
+function queueRowHtml(it, i) {
+  return `
+    <li class="queue-item" data-qidx="${i}">
+      <span class="idx" aria-hidden="true">${fa(i + 1)}</span>
+      <img src="${esc(coverOf(it))}" onerror="this.src='/assets/logo.png'" alt="" draggable="false">
       <div class="grow"><div class="t">${esc(it.title)}</div>${it.artist ? `<div class="sub">${esc(it.artist)}</div>` : ''}</div>
       <div class="acts">
         <button class="btn btn-ghost btn-xs ico-btn" data-qplay="${i}" title="پخش الان" aria-label="پخش الان">${ICO.play}</button>
@@ -423,9 +421,20 @@ function renderQueue() {
         <button class="btn btn-ghost btn-xs ico-btn" data-qdown="${i}" title="یک قدم پایین" aria-label="پایین">${ICO.down}</button>
         <button class="btn btn-ghost btn-xs ico-btn danger" data-qdel="${i}" title="حذف از صف" aria-label="حذف">${ICO.x}</button>
       </div>
-    </li>`).join(''));
+    </li>`;
+}
+function renderQueue() {
+  const st = S.state;
+  if (!st) return;
+  const q = st.queue || [];
+  $('#queue-count').textContent = fa(q.length);
+  if (queueDrag && queueDrag.active) return; // keep the list stable under the user's finger
+  const ul = $('#queue-list');
+  if (!q.length) { setHTML(ul, '<li class="empty">صف خالی است — از تب جستجو یا چت بات پرش کن</li>'); return; }
+  setHTML(ul, q.map(queueRowHtml).join(''));
 }
 $('#queue-list').addEventListener('click', async (e) => {
+  if (queueDragAt && Date.now() - queueDragAt < 350) return; // the tap was the end of a drag
   const b = e.target.closest('button');
   if (!b) return;
   const i = +(b.dataset.qplay ?? b.dataset.qdel ?? b.dataset.qup ?? b.dataset.qdown);
@@ -445,6 +454,167 @@ $('#queue-list').addEventListener('click', async (e) => {
   } catch (err) { toastErr(err); }
 });
 $('#queue-clear').addEventListener('click', () => api('/queue', { method: 'DELETE' }).then(refreshState).catch(toastErr));
+
+/* ── queue: reorder rows by hand (mouse + touch) ── */
+function qItems(ul) { return [...ul.children].filter((el) => el.classList.contains('queue-item')); }
+
+function syncQueueIdx(ul) {
+  qItems(ul).forEach((el, i) => {
+    el.dataset.qidx = i;
+    const n = el.querySelector('.idx');
+    if (n) n.textContent = fa(i + 1);
+    el.querySelectorAll('button').forEach((b) => {
+      if (b.dataset.qplay !== undefined) b.dataset.qplay = i;
+      if (b.dataset.qup !== undefined) b.dataset.qup = i;
+      if (b.dataset.qdown !== undefined) b.dataset.qdown = i;
+      if (b.dataset.qdel !== undefined) b.dataset.qdel = i;
+    });
+  });
+}
+
+function queueDragStart(d) {
+  if (!d || d.active) return;
+  d.active = true;
+  d.to = d.from;
+  d.startTop = d.li.offsetTop;
+  d.h = d.li.offsetHeight;
+  d.ul.classList.add('is-sorting');
+  d.li.classList.add('dragging');
+  document.body.classList.add('q-dragging');
+  try { d.ul.setPointerCapture(d.pointerId); } catch {}
+  if (d.touch && navigator.vibrate) { try { navigator.vibrate(12); } catch {} }
+}
+
+function queueDragMove(e) {
+  const d = queueDrag;
+  if (!d || !d.active) return;
+  const ul = d.ul;
+  const rect = ul.getBoundingClientRect();
+  // auto-scroll the list when the pointer nears its top / bottom edge
+  const edge = 36;
+  if (e.clientY < rect.top + edge) ul.scrollTop -= Math.max(2, Math.ceil((rect.top + edge - e.clientY) / 2.5));
+  else if (e.clientY > rect.bottom - edge) ul.scrollTop += Math.max(2, Math.ceil((e.clientY - (rect.bottom - edge)) / 2.5));
+
+  const dy = e.clientY - d.startY;
+  d.li.style.transform = `translateY(${dy}px)`;
+
+  // layout positions ignore CSS transforms, so offsetTop stays stable while rows slide
+  const rows = qItems(ul).map((el) => ({ el, top: el.offsetTop, h: el.offsetHeight }));
+  const center = d.startTop + d.h / 2 + dy;
+  let to = d.from;
+  for (let idx = 0; idx < rows.length; idx++) {
+    if (idx === d.from) continue;
+    const r = rows[idx];
+    const mid = r.top + r.h / 2;
+    if (idx > d.from) { if (center > mid) to = idx; }
+    else if (center < mid) { to = idx; break; }
+  }
+  d.to = to;
+
+  // slide the rows between the old and new slot out of the way
+  const shift = d.h + Q_ROW_GAP;
+  for (let idx = 0; idx < rows.length; idx++) {
+    if (idx === d.from) continue;
+    const el = rows[idx].el;
+    let ty = 0;
+    if (to > d.from && idx > d.from && idx <= to) ty = -shift;
+    else if (to < d.from && idx >= to && idx < d.from) ty = shift;
+    if (ty) { el.classList.add('q-shift'); el.style.transform = `translateY(${ty}px)`; }
+    else { el.classList.remove('q-shift'); el.style.transform = ''; }
+  }
+}
+
+function queueDragEnd(commit) {
+  const d = queueDrag;
+  if (!d) return;
+  queueDrag = null;
+  clearTimeout(d.timer);
+  const { ul, li, from, to } = d;
+  if (d.active) queueDragAt = Date.now();
+  ul.classList.remove('is-sorting');
+  document.body.classList.remove('q-dragging');
+  try { ul.releasePointerCapture(d.pointerId); } catch {}
+
+  if (!commit || !d.active || to === from) {
+    // cancelled or dropped in place — let the rows glide back to their slots
+    li.classList.remove('dragging');
+    li.style.transform = '';
+    for (const el of ul.children) { el.classList.remove('q-shift'); el.style.transform = ''; }
+    return;
+  }
+
+  // snap every row to its layout slot first, so the reorder paints without a double jump
+  for (const el of ul.children) {
+    el.style.transition = 'none';
+    el.classList.remove('q-shift');
+    el.style.transform = '';
+  }
+  li.classList.remove('dragging');
+
+  const q = d.queue || [];
+  if (from < 0 || to < 0 || from >= q.length || to >= q.length) { refreshState(true); return; }
+  const nodes = qItems(ul);
+  const moved = q.splice(from, 1)[0];
+  q.splice(to, 0, moved);
+  const order = nodes.slice();
+  order.splice(from, 1);
+  order.splice(to, 0, nodes[from]);
+  for (const el of order) ul.appendChild(el);
+  syncQueueIdx(ul);
+  // the list already shows the new order; if the server agrees the next render is a no-op
+  ul._novaHtml = q.map(queueRowHtml).join('');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const el of ul.children) el.style.transition = '';
+  }));
+  api('/queue/move', { method: 'POST', body: { from, to } })
+    .then(() => refreshState(true))
+    .catch((err) => { toastErr(err); ul._novaHtml = null; refreshState(true); });
+}
+
+const qList = $('#queue-list');
+qList.addEventListener('dragstart', (e) => e.preventDefault());
+qList.addEventListener('touchmove', (e) => { if (queueDrag && queueDrag.active) e.preventDefault(); }, { passive: false });
+qList.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const li = e.target.closest('.queue-item');
+  if (!li || e.target.closest('button')) return;
+  if (queueDrag) queueDragEnd(false);
+  const from = qItems(qList).indexOf(li);
+  if (from < 0) return;
+  const d = {
+    ul: qList, li, pointerId: e.pointerId, touch: e.pointerType !== 'mouse',
+    startX: e.clientX, startY: e.clientY, from, to: from,
+    startTop: li.offsetTop, h: li.offsetHeight,
+    queue: (S.state && S.state.queue ? S.state.queue.slice() : []),
+    active: false, timer: 0,
+  };
+  queueDrag = d;
+  if (d.touch) d.timer = setTimeout(() => { if (queueDrag === d) queueDragStart(d); }, 220); // long-press to grab on touch
+});
+qList.addEventListener('pointermove', (e) => {
+  const d = queueDrag;
+  if (!d || e.pointerId !== d.pointerId) return;
+  if (!d.active) {
+    const dist = Math.hypot(e.clientX - d.startX, e.clientY - d.startY);
+    if (d.touch) {
+      if (dist > 9) { clearTimeout(d.timer); queueDrag = null; } // finger is scrolling, not grabbing
+      return;
+    }
+    if (dist < 4) return;
+    queueDragStart(d);
+  }
+  queueDragMove(e);
+});
+qList.addEventListener('pointerup', (e) => {
+  const d = queueDrag;
+  if (!d || e.pointerId !== d.pointerId) return;
+  queueDragEnd(d.active);
+});
+qList.addEventListener('pointercancel', (e) => {
+  const d = queueDrag;
+  if (!d || e.pointerId !== d.pointerId) return;
+  queueDragEnd(false);
+});
 
 /* ── listeners + stats ── */
 function renderListeners() {

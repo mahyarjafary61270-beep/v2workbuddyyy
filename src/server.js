@@ -47,16 +47,22 @@ async function pollEngine() {
 		const b = await engine.botStatus();
 		let changed = false;
 		const song = await engine.currentSong();
-		// live radio: enrich with the real ICY now-playing title
+		// live radio: enrich with the real ICY now-playing title + that track's cover art
 		const cur = bot.state.current;
 		if (cur && cur.source === 'radio' && cur.url && (bot.state.radioTitleAt || 0) < Date.now() - 10000) {
 			bot.state.radioTitleAt = Date.now();
 			try {
 				const meta = await media.radioNowPlaying(cur.url);
-				if (meta && meta.title && meta.title !== lastRadioTitle) {
-					lastRadioTitle = meta.title;
-					cur.liveTitle = meta.title;
-					broadcast({ type: 'song', song });
+				if (meta && meta.title) {
+					if (meta.title !== lastRadioTitle) {
+						lastRadioTitle = meta.title;
+						cur.liveTitle = meta.title;
+						changed = true;
+					}
+					// without this the hero/dock/3D sleeve had no artwork for radio
+					const cover = await media.itunesCover(meta.title);
+					if (cover && cover !== cur.cover) { cur.cover = cover; changed = true; }
+					if (changed) broadcast({ type: 'song', song });
 				}
 			} catch {}
 		}

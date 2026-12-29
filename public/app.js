@@ -68,6 +68,7 @@ const S = {
   searchResults: [],
   radioMeta: {},
   radioCover: {},       // artwork frozen per station when the radio tab is revealed
+  radioMetaAskAt: 0,
   radioRevealed: false, // entrance animation already played (never plays again)
   radioRevealing: false,
   radioTimer: null,
@@ -238,7 +239,19 @@ function renderPlayer() {
   $('#np-title').textContent = title ? title : 'چیزی در حال پخش نیست';
   $('#np-artist').textContent = cur.artist || '';
   const coverEl = $('#np-cover');
-  const coverUrl = coverOf(cur);
+  let coverUrl = coverOf(cur);
+  if (cur.source === 'radio') {
+    // a stream has no artwork of its own: use the live track's cover (server sends it
+    // in state.song.cover; fall back to the station metadata we already fetched)
+    const rid = String(cur.id || '').replace(/^radio:/, '');
+    const rm = S.radioMeta[rid];
+    const rcover = (rm && rm.cover) || S.radioCover[rid] || null;
+    if (rcover && /assets\/logo\.png$/.test(coverUrl)) coverUrl = rcover;
+    if (!rcover && Date.now() - (S.radioMetaAskAt || 0) > 12000) {
+      S.radioMetaAskAt = Date.now();
+      fetchRadioMeta(); // throttled, deduped — grabs the cover for the station in play
+    }
+  }
   if (coverEl.getAttribute('src') !== coverUrl) coverEl.src = coverUrl;
   const paused = s.paused !== undefined ? s.paused : (s.Paused !== undefined ? s.Paused : true);
   const pauseBtn = $('#ctl-pause');

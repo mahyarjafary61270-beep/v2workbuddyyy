@@ -400,20 +400,29 @@ function icyMeta(url, timeoutMs = 5000) {
 	});
 }
 
+const coverCache = new Map(); // clean title → { exp, url }
 async function itunesCover(title) {
 	if (!title) return null;
+	const key = String(title).toLowerCase().slice(0, 120);
+	const hit = coverCache.get(key);
+	if (hit && hit.exp > Date.now()) return hit.url;
+	let url = null;
 	try {
 		const clean = title.replace(/\[.*?\]|\(.*?\)|feat\..*|ft\..*|- .*radio.*$/i, '').trim() || title;
 		const res = await fetch('https://itunes.apple.com/search?media=music&entity=song&limit=1&term=' + encodeURIComponent(clean.slice(0, 90)), {
 			signal: AbortSignal.timeout(6000),
 		});
-		if (!res.ok) return null;
-		const j = await res.json();
-		if (j.results && j.results[0] && j.results[0].artworkUrl100) {
-			return j.results[0].artworkUrl100.replace('100x100', '400x400');
+		if (res.ok) {
+			const j = await res.json();
+			if (j.results && j.results[0] && j.results[0].artworkUrl100) {
+				url = j.results[0].artworkUrl100.replace('100x100', '400x400');
+			}
 		}
 	} catch {}
-	return null;
+	// hits stay for 30 min (the same track keeps the same artwork); misses only 2 min
+	coverCache.set(key, { exp: Date.now() + (url ? 30 * 60 * 1000 : 2 * 60 * 1000), url });
+	if (coverCache.size > 300) coverCache.delete(coverCache.keys().next().value);
+	return url;
 }
 
 const radioMetaCache = new Map(); // url → {exp, data}

@@ -141,6 +141,8 @@ class NovaBot {
 			await this.engine.use('play', item.url);
 			this.lastError = null;
 			this.state.current = item;
+			// a fresh radio start should get its live title/cover on the very next poll
+			if (item.source === 'radio') this.state.radioTitleAt = 0;
 			this.trackStats(item);
 			this.broadcast({ type: 'song' });
 			if (replyTo) await this.reply(replyTo.target, replyTo.clid, FA.scPlaying(item.title + (item.artist ? ' — ' + item.artist : '')));

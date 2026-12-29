@@ -396,7 +396,9 @@ main.main { width: min(1240px, 100%); margin: 0 auto; padding: 26px 20px 150px; 
 }
 .bar:hover .bar-fill::after { opacity: 1; transform: translateY(-50%) scale(1); }
 
-.np-controls { display: flex; align-items: center; gap: 10px; margin: 22px 0 18px; }
+/* transport buttons always read left→right (prev · play · stop · next) even in the
+   RTL page, so "previous" never ends up on the right-hand side of "next" */
+.np-controls { display: flex; align-items: center; justify-content: flex-end; direction: ltr; gap: 10px; margin: 22px 0 18px; }
 .ctl-sep { width: 1px; height: 26px; background: rgba(255, 255, 255, .08); margin: 0 4px; }
 .icobtn {
   display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; cursor: pointer;
@@ -691,7 +693,7 @@ body.is-playing .dock-cover-wrap::after {
 .dock-title { font-weight: 700; color: #fff; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dock-artist { color: var(--txt2); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 18px; }
 .dock-center { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; width: 100%; }
-.dock-controls { display: flex; align-items: center; gap: 10px; }
+.dock-controls { display: flex; align-items: center; direction: ltr; gap: 10px; }
 .dock-btn {
   display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; flex: none;
   background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .08); color: var(--txt);

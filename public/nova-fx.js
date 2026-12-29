@@ -26,12 +26,37 @@
     try { window.dispatchEvent(new CustomEvent(name, { detail })); } catch {}
   }
 
-  /* ── dynamic accent from album artwork ── */
-  const accentCache = {};
-  function analyzeCover(url) {
+  /* ── palette from album artwork: accent colour + hero-card halo ── */
+  const palCache = {};
+  const DEFAULT_HALO = { a: '#2ee56b', b: '#14a94b' };
+  const hex2 = (v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0');
+  const toHex = (c) => '#' + hex2(c[0]) + hex2(c[1]) + hex2(c[2]);
+  const norm = (c) => { const m = Math.max(c[0], c[1], c[2]) || 1; return [c[0] / m, c[1] / m, c[2] / m]; };
+  // k = share of the cover colour, the rest is the NOVA neon green (46, 229, 107)
+  const mixBrand = (c, k) => [c[0] * k + 0.18 * (1 - k), c[1] * k + 0.9 * (1 - k), c[2] * k + 0.42 * (1 - k)];
+  const hueOf = (c) => {
+    const r = c[0], g = c[1], b = c[2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx === mn) return 0;
+    let h;
+    if (mx === r) h = ((g - b) / (mx - mn)) % 6;
+    else if (mx === g) h = (b - r) / (mx - mn) + 2;
+    else h = (r - g) / (mx - mn) + 4;
+    return (h * 60 + 360) % 360;
+  };
+  // lift a dark colour so it still glows (max channel at least `floor`)
+  const liftGlow = (c, floor) => {
+    const m = Math.max(c[0], c[1], c[2]) || 1;
+    const k = m < floor ? floor / m : 1;
+    return [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k)];
+  };
+  // secondary tone when the cover has a single hue: a touch lighter and cooler
+  const tintShift = (c) => [Math.min(1, c[0] * 0.82 + 0.1), Math.min(1, c[1] * 0.94 + 0.14), Math.min(1, c[2] * 1.05 + 0.2)];
+
+  function analyzePalette(url) {
     return new Promise((resolve) => {
       if (!url) return resolve(null);
-      if (accentCache[url]) return resolve(accentCache[url]);
+      if (palCache[url]) return resolve(palCache[url]);
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
@@ -41,34 +66,83 @@
           const ctx = c.getContext('2d', { willReadFrequently: true });
           ctx.drawImage(img, 0, 0, 40, 40);
           const d = ctx.getImageData(0, 0, 40, 40).data;
-          let r = 0, g = 0, b = 0, w = 0;
+          let r = 0, g = 0, b = 0, w = 0, vib = 0;
+          const bins = new Array(12).fill(0);
+          const bsum = Array.from({ length: 12 }, () => [0, 0, 0]);
           for (let i = 0; i < d.length; i += 4) {
             const R = d[i], G = d[i + 1], B = d[i + 2];
             const mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+            const v = mx / 255;
             const sat = mx === 0 ? 0 : (mx - mn) / mx;
-            const wt = sat * sat * (mx / 255) + 0.04;
+            const wt = sat * sat * v + 0.04;
             r += R * wt; g += G * wt; b += B * wt; w += wt;
+            if (sat > 0.22 && v > 0.14) {
+              const bi = Math.floor(hueOf([R / 255, G / 255, B / 255]) / 30) % 12;
+              const bw = sat * sat * v;
+              bins[bi] += bw; bsum[bi][0] += R * bw; bsum[bi][1] += G * bw; bsum[bi][2] += B * bw;
+              vib += bw;
+            }
           }
           if (!w) return resolve(null);
-          let R = r / w, G = g / w, B = b / w;
-          const m = Math.max(R, G, B) || 1;
-          R /= m; G /= m; B /= m;
-          // keep the neon-green brand identity: artwork only nudges the hue (≈28% cover / 72% brand green)
-          R = R * 0.28 + 0.18 * 0.72;
-          G = G * 0.28 + 0.9 * 0.72;
-          B = B * 0.28 + 0.42 * 0.72;
-          const m2 = Math.max(R, G, B) || 1;
-          R /= m2; G /= m2; B /= m2;
-          const to = (x) => Math.round(Math.min(1, Math.pow(Math.max(0, x), 0.8)) * 255);
-          const hex = '#' + [to(R), to(G), to(B)].map((v) => v.toString(16).padStart(2, '0')).join('');
-          accentCache[url] = hex;
-          resolve(hex);
+          const mean = norm([r / w, g / w, b / w]);
+          // accent: artwork only nudges the hue (≈28% cover / 72% brand green) — as before
+          const acc = norm(mixBrand(mean, 0.28));
+          const accent = toHex(acc.map((x) => Math.min(1, Math.pow(Math.max(0, x), 0.8)) * 255));
+
+          // halo palette: 85% cover / 15% brand green; greyscale or near-black covers keep green
+          let haloA = DEFAULT_HALO.a, haloB = DEFAULT_HALO.b;
+          if (vib >= w * 0.1) {
+            const a = mixBrand(mean, 0.85);
+            const hA = hueOf(mean);
+            let bi = -1, best = 0;
+            for (let k = 0; k < 12; k++) {
+              const dh = Math.abs((((k * 30 + 15) - hA + 540) % 360) - 180);
+              if (dh < 80) continue;
+              if (bins[k] > best) { best = bins[k]; bi = k; }
+            }
+            const sec = (bi >= 0 && best > vib * 0.12)
+              ? norm([bsum[bi][0] / best, bsum[bi][1] / best, bsum[bi][2] / best])
+              : tintShift(mean);
+            haloA = toHex(liftGlow(a, 0.78));
+            haloB = toHex(liftGlow(mixBrand(sec, 0.85), 0.62));
+          }
+          const pal = { accent, haloA, haloB };
+          palCache[url] = pal;
+          resolve(pal);
         } catch {
           resolve(null);
         }
       };
       img.onerror = () => resolve(null);
       img.src = url;
+    });
+  }
+  function analyzeCover(url) {
+    return analyzePalette(url).then((p) => (p ? p.accent : null));
+  }
+
+  /* ── hero card halo: palette colours + blurred artwork light ── */
+  let haloFlip = false;
+  function applyHalo(p) {
+    const card = $('.player-card');
+    if (!card) return;
+    const a = (p && p.haloA) || DEFAULT_HALO.a;
+    const b = (p && p.haloB) || DEFAULT_HALO.b;
+    if (card.style.getPropertyValue('--halo-1') !== a) card.style.setProperty('--halo-1', a);
+    if (card.style.getPropertyValue('--halo-2') !== b) card.style.setProperty('--halo-2', b);
+  }
+  function applyHaloImage(url) {
+    const halo = $('.player-halo');
+    if (!halo) return;
+    const a = halo.querySelector('.ph-img-a'), b = halo.querySelector('.ph-img-b');
+    if (!a || !b) return;
+    const next = haloFlip ? a : b, cur = haloFlip ? b : a;
+    haloFlip = !haloFlip;
+    next.style.backgroundImage = url ? 'url("' + String(url).replace(/["\\]/g, '\\$&') + '")' : 'none';
+    // swap on the next frame so the new layer fades in from opacity 0 over the old one
+    requestAnimationFrame(() => {
+      next.classList.toggle('on', !!url);
+      cur.classList.remove('on');
     });
   }
 
@@ -119,10 +193,16 @@
       emit('nova:cover', { url: cover, title, artist: d.artist || '' });
       if (/assets\/logo\.png$/.test(cover)) {
         applyAccent(DEFAULT_ACCENT);
+        applyHalo(null);
+        applyHaloImage(null);
       } else {
+        // blurred cover light first (plain CSS, works even when the canvas is CORS-tainted)
+        applyHaloImage(cover);
         const want = cover;
-        analyzeCover(cover).then((hex) => {
-          if (hex && state.url === want) applyAccent(hex);
+        analyzePalette(cover).then((p) => {
+          if (state.url !== want) return;
+          if (p) { applyAccent(p.accent); applyHalo(p); }
+          else { applyAccent(DEFAULT_ACCENT); applyHalo(null); }
         });
       }
     }
@@ -273,5 +353,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  window.NovaFX = { onPlayer, current: state, applyAccent };
+  window.NovaFX = { onPlayer, current: state, applyAccent, applyHalo };
 })();

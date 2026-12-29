@@ -193,28 +193,12 @@
     }
   }
 
-  /* ── pointer driven effects: 3D radio card tilt + card spotlight + cursor glow ── */
+  /* ── pointer driven effects: 3D radio card tilt + card spotlight ── */
   function bindPointer() {
-    const glow = $('#cursor-glow');
-    const fine = window.matchMedia('(pointer: fine)').matches;
-    let gx = innerWidth / 2, gy = innerHeight / 2, tx = gx, ty = gy, glowOn = false;
-    let raf = null, lastEv = null;
-
-    function loop() {
-      gx += (tx - gx) * 0.12;
-      gy += (ty - gy) * 0.12;
-      if (glow) glow.style.transform = 'translate3d(' + gx.toFixed(1) + 'px,' + gy.toFixed(1) + 'px,0)';
-      if (Math.abs(tx - gx) > 0.4 || Math.abs(ty - gy) > 0.4) raf = requestAnimationFrame(loop);
-      else raf = null;
-    }
+    let lastEv = null;
 
     document.addEventListener('pointermove', (e) => {
       lastEv = e;
-      if (glow && fine) {
-        tx = e.clientX; ty = e.clientY;
-        if (!glowOn) { glowOn = true; glow.style.opacity = '1'; }
-        if (!raf) raf = requestAnimationFrame(loop);
-      }
     }, { passive: true });
 
     // rAF-throttled tilt handling

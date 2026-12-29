@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="/style.css?v=8">
+<link rel="stylesheet" href="/style.css?v=9">
 <script type="importmap">
 { "imports": { "three": "/vendor/three/build/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
 </script>
@@ -86,7 +86,7 @@
     <div class="wizard-nav">
       <button class="btn btn-ghost" id="wiz-back" type="button">قبلی</button>
       <button class="btn btn-primary" id="wiz-next" type="button">بعدی</button>
-      <button class="btn btn-primary" id="wiz-finish" type="button" hidden>شروع 🚀</button>
+      <button class="btn btn-primary" id="wiz-finish" type="button" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.53.85l10.1-6.4a1 1 0 0 0 0-1.7L9.53 4.75A1 1 0 0 0 8 5.6Z" fill="currentColor"/></svg><span>شروع</span></button>
     </div>
     <p id="wiz-error" class="error" hidden></p>
   </div>
@@ -111,7 +111,16 @@
       <button class="tab" data-tab="playlists">پلی‌لیست</button>
       <button class="tab" data-tab="settings">تنظیمات</button>
     </nav>
-    <button class="btn btn-ghost btn-sm" id="logout-btn">خروج</button>
+    <div class="topbar-actions">
+      <button class="btn btn-ghost btn-sm about-btn" id="about-btn" type="button" title="دربارهٔ NOVA">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11.2v5.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.9" r="1.25" fill="currentColor"/></svg>
+        <span>درباره</span>
+      </button>
+      <button class="btn btn-ghost btn-sm" id="logout-btn" type="button" title="خروج">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5h3.2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3.2M10 8l-4 4 4 4M6 12h9.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>خروج</span>
+      </button>
+    </div>
   </header>
 
   <main class="main">
@@ -164,14 +173,23 @@
             <dt>شنوندگان</dt><dd id="st-listeners">—</dd>
           </dl>
           <div class="btn-row">
-            <button class="btn btn-ghost btn-sm" id="btn-connect">اتصال</button>
-            <button class="btn btn-ghost btn-sm" id="btn-disconnect">قطع اتصال</button>
+            <button class="btn btn-ghost btn-sm" id="btn-connect">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2.5 5.4 13.4h5.4L9.9 21.5l7.9-11h-5.5l.9-8Z" fill="currentColor"/></svg>
+              <span>اتصال</span>
+            </button>
+            <button class="btn btn-ghost btn-sm" id="btn-disconnect">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2v8.2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M7.3 6.6a7.2 7.2 0 1 0 9.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+              <span>قطع اتصال</span>
+            </button>
           </div>
         </section>
 
         <section class="card queue-card">
           <h3 class="card-title">صف پخش <span class="chip" id="queue-count">۰</span>
-            <button class="btn btn-ghost btn-xs" id="queue-clear" style="float:left">پاک کردن</button>
+            <button class="btn btn-ghost btn-xs" id="queue-clear" style="float:left">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.8 7l.9 12.2h8.6L17.2 7M10.2 10.5v5.5M13.8 10.5v5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>پاک کردن</span>
+            </button>
           </h3>
           <ul class="list" id="queue-list"></ul>
         </section>
@@ -194,13 +212,25 @@
     <div class="tab-page" data-page="search" hidden>
       <div class="search-head">
         <div class="search-tabs" id="search-tabs">
-          <button class="stab active" data-stab="soundcloud">SoundCloud</button>
-          <button class="stab" data-stab="youtube">YouTube</button>
-          <button class="stab" data-tabname="spotify" data-stab="spotify">Spotify</button>
+          <button class="stab active" data-stab="soundcloud">
+            <svg class="ico brand brand-sc" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.6 15.4v-2.2M3.3 16.2V10.8M5 16.8V8.9M6.7 17.1V7.7M8.4 17.2V7.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.9 17.2h8.6a3.1 3.1 0 0 0 .5-6.16 5.2 5.2 0 0 0-9.1-1.2v7.36Z" fill="currentColor"/></svg>
+            <span>SoundCloud</span>
+          </button>
+          <button class="stab" data-stab="youtube">
+            <svg class="ico brand brand-yt" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5A2.7 2.7 0 0 0 2.4 7.2 28 28 0 0 0 2 12a28 28 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9A28 28 0 0 0 22 12a28 28 0 0 0-.4-4.8Z" fill="currentColor"/><path class="cut" d="M10 15.1V8.9l5.2 3.1Z"/></svg>
+            <span>YouTube</span>
+          </button>
+          <button class="stab" data-tabname="spotify" data-stab="spotify">
+            <svg class="ico brand brand-sp" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6" fill="currentColor"/><path class="cut-stroke" d="M7.2 9.5c3.3-1 6.9-.7 9.6 1.1M7.9 12.4c2.7-.8 5.5-.5 7.7 1M8.6 15c2.1-.6 4.3-.4 6.1.8" fill="none" stroke-width="1.65" stroke-linecap="round"/></svg>
+            <span>Spotify</span>
+          </button>
         </div>
         <div class="search-bar">
           <input class="input" id="search-input" placeholder="جستجوی آهنگ، خواننده…">
-          <button class="btn btn-primary" id="search-btn">جستجو</button>
+          <button class="btn btn-primary" id="search-btn">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.8 15.8 20.5 20.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span>جستجو</span>
+          </button>
         </div>
         <div class="sort-row" id="sort-row" hidden>
           <label class="label">مرتب‌سازی:</label>
@@ -227,7 +257,10 @@
         <div class="row2">
           <input class="input" id="radio-name" placeholder="نام رادیو">
           <input class="input ltr" id="radio-url" placeholder="https://stream.example.com/live.mp3" dir="ltr">
-          <button class="btn btn-primary" id="radio-add">افزودن</button>
+          <button class="btn btn-primary" id="radio-add">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            <span>افزودن</span>
+          </button>
         </div>
       </div>
     </div>
@@ -242,14 +275,20 @@
             <button class="btn btn-primary" id="pl-add">ساخت</button>
           </div>
           <ul class="list" id="pl-list"></ul>
-          <h3 class="card-title" style="margin-top:18px">❤️ لایک‌شده‌ها</h3>
+          <h3 class="card-title" style="margin-top:18px">
+            <svg class="ico ico-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.1c-1.4-.9-7.6-4.7-9.3-8.4A5.1 5.1 0 0 1 12 6.6a5.1 5.1 0 0 1 9.3 5.1c-1.7 3.7-7.9 7.5-9.3 8.4Z" fill="currentColor"/></svg>
+            لایک‌شده‌ها
+          </h3>
           <ul class="list" id="like-list"></ul>
         </div>
         <div class="card pl-main">
           <h3 class="card-title" id="pl-detail-title">یک پلی‌لیست را انتخاب کن</h3>
           <div class="row2" id="pl-add-row" hidden>
             <input class="input ltr" id="pl-import-link" dir="ltr" placeholder="لینک اسپاتیفای برای ایمپورت…">
-            <button class="btn btn-ghost btn-sm" id="pl-import">ایمپورت اسپاتیفای</button>
+            <button class="btn btn-ghost btn-sm" id="pl-import">
+              <svg class="ico brand brand-sp" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6" fill="currentColor"/><path class="cut-stroke" d="M7.2 9.5c3.3-1 6.9-.7 9.6 1.1M7.9 12.4c2.7-.8 5.5-.5 7.7 1M8.6 15c2.1-.6 4.3-.4 6.1.8" fill="none" stroke-width="1.65" stroke-linecap="round"/></svg>
+              <span>ایمپورت اسپاتیفای</span>
+            </button>
           </div>
           <ul class="list" id="pl-items"></ul>
         </div>
@@ -287,10 +326,6 @@
           <p class="hint">این دستورها را داخل چت TeamSpeak بفرست (فارسی پاسخ می‌گیرید):</p>
           <code class="cmds">!play لینک • !sc متن • !radio • !come • !uid • !song • !queue • !pause • !stop • !next • !previous • !seek • !volume • !random • !repeat • !help</code>
           <p class="hint">قطع اتصال فقط با ادمین: <code>!disconnect</code></p>
-        </section>
-        <section class="card">
-          <h3 class="card-title">درباره</h3>
-          <p class="hint">NOVA — بات موزیک TeamSpeak ۳<br>ساخته‌شده توسط مهیار • مجوز MIT<br>هسته صوتی: <a href="https://github.com/Splamy/TS3AudioBot" target="_blank" rel="noopener">TS3AudioBot</a></p>
         </section>
       </div>
     </div>
@@ -337,11 +372,76 @@
       </div>
     </div>
   </aside>
+
+  <!-- ═══════════ دربارهٔ NOVA ═══════════ -->
+  <div class="about-modal" id="about-modal" hidden>
+    <div class="about-backdrop" data-about-close></div>
+    <div class="about-card" role="dialog" aria-modal="true" aria-labelledby="about-title">
+      <div class="about-orb about-orb-1" aria-hidden="true"></div>
+      <div class="about-orb about-orb-2" aria-hidden="true"></div>
+      <button class="about-close" type="button" data-about-close aria-label="بستن">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+      <div class="about-head">
+        <div class="about-logo">
+          <span class="about-logo-ring" aria-hidden="true"></span>
+          <img src="/assets/logo.png" alt="NOVA">
+        </div>
+        <div class="about-head-text">
+          <h2 id="about-title">NOVA</h2>
+          <p class="about-tag">TS3 MUSIC BOT · داشبورد نسل جدید</p>
+        </div>
+      </div>
+      <p class="about-lead">
+        <b>NOVA</b> یک بات موزیک همه‌کاره برای <b>TeamSpeak 3</b> است؛ با یک پنل وب تاریک و نئونی که پخش موسیقی توی کانال صوتی را به یک تجربهٔ سینمایی تبدیل می‌کند.
+        کافی است لینک — یا حتی فقط نام آهنگ — را بدهی؛ NOVA خودش از یوتیوب، ساندکلاد یا اسپاتیفای استریم مستقیم را پیدا می‌کند و روی سرور پخش می‌کند.
+      </p>
+      <div class="about-feats">
+        <div class="about-feat">
+          <span class="af-ico multi" aria-hidden="true">
+            <svg class="ico brand brand-yt" viewBox="0 0 24 24"><path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5A2.7 2.7 0 0 0 2.4 7.2 28 28 0 0 0 2 12a28 28 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9A28 28 0 0 0 22 12a28 28 0 0 0-.4-4.8Z" fill="currentColor"/><path class="cut" d="M10 15.1V8.9l5.2 3.1Z"/></svg>
+            <svg class="ico brand brand-sc" viewBox="0 0 24 24"><path d="M1.6 15.4v-2.2M3.3 16.2V10.8M5 16.8V8.9M6.7 17.1V7.7M8.4 17.2V7.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.9 17.2h8.6a3.1 3.1 0 0 0 .5-6.16 5.2 5.2 0 0 0-9.1-1.2v7.36Z" fill="currentColor"/></svg>
+            <svg class="ico brand brand-sp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6" fill="currentColor"/><path class="cut-stroke" d="M7.2 9.5c3.3-1 6.9-.7 9.6 1.1M7.9 12.4c2.7-.8 5.5-.5 7.7 1M8.6 15c2.1-.6 4.3-.4 6.1.8" fill="none" stroke-width="1.65" stroke-linecap="round"/></svg>
+          </span>
+          <div><b>سه منبع، یک کلیک</b><span>جستجو و پخش از یوتیوب، ساندکلاد و اسپاتیفای؛ لینک‌ها خودکار به استریم مستقیم تبدیل می‌شوند تا هیچ آهنگی بی‌صدا نماند.</span></div>
+        </div>
+        <div class="about-feat">
+          <span class="af-ico" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M4.5 9.5 16.5 5v4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="3.2" y="9.5" width="17.6" height="10.2" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.4" cy="14.6" r="2.1" fill="currentColor"/><path d="M13 13.2h5M13 16.2h3.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </span>
+          <div><b>رادیوهای زنده</b><span>ایستگاه‌های آماده به‌همراه رادیوی شخصی؛ عنوان و کاور آهنگ در لحظه روی کارت‌ها، داک و قاب سه‌بعدی به‌روز می‌شوند.</span></div>
+        </div>
+        <div class="about-feat">
+          <span class="af-ico" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M4 6h11M4 11h8M4 16h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19.4 4.6v9.1a2.6 2.6 0 1 1-2-2.52" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </span>
+          <div><b>صف، پلی‌لیست و لایک</b><span>صف پخش هوشمند، پلی‌لیست‌های دلخواه، ایمپورت مستقیم از اسپاتیفای و لایک‌هایی که همیشه همراهت می‌مانند.</span></div>
+        </div>
+        <div class="about-feat">
+          <span class="af-ico" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M13.2 2.5 5.4 13.4h5.4L9.9 21.5l7.9-11h-5.5l.9-8Z" fill="currentColor"/></svg>
+          </span>
+          <div><b>کنترل از داخل چت</b><span>دستورهای فارسی داخل چت TeamSpeak: <code dir="ltr">!play</code> <code dir="ltr">!sc</code> <code dir="ltr">!radio</code> <code dir="ltr">!next</code> <code dir="ltr">!queue</code> و ده‌ها دستور دیگر.</span></div>
+        </div>
+      </div>
+      <div class="about-stack" aria-label="تکنولوژی‌ها">
+        <span>Three.js</span><span>WebGL</span><span>Node.js</span><span>Express</span><span>TS3AudioBot</span><span>yt-dlp</span><span>Docker</span>
+      </div>
+      <div class="about-foot">
+        <a class="btn btn-primary about-gh" href="https://github.com/mahyarjafary61270-beep/v2workbuddyyy" target="_blank" rel="noopener">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .8C5.9.8 1 5.7 1 11.8c0 4.9 3.2 9 7.6 10.5.55.1.75-.24.75-.53v-1.9c-3.1.67-3.75-1.3-3.75-1.3-.5-1.28-1.23-1.62-1.23-1.62-1-.68.08-.67.08-.67 1.1.08 1.7 1.14 1.7 1.14.98 1.7 2.58 1.2 3.2.92.1-.72.38-1.2.7-1.48-2.45-.28-5.02-1.22-5.02-5.45 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.9 0 0 .93-.3 3.04 1.13a10.5 10.5 0 0 1 5.54 0c2.1-1.43 3.03-1.13 3.03-1.13.6 1.5.22 2.62.11 2.9.7.77 1.13 1.75 1.13 2.95 0 4.24-2.58 5.17-5.03 5.44.4.34.75 1 .75 2.03v3.02c0 .3.2.64.76.53A11 11 0 0 0 23 11.8C23 5.7 18.1.8 12 .8Z" fill="currentColor"/></svg>
+          <span>مشاهده در گیت‌هاب</span>
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.8h5.2V10M19.2 4.8 11 13M10.5 6.2H7.2a2 2 0 0 0-2 2v8.6a2 2 0 0 0 2 2h8.6a2 2 0 0 0 2-2V13.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <span class="about-credit">ساخته‌شده توسط مهیار · مجوز MIT · هستهٔ صوتی: <a href="https://github.com/Splamy/TS3AudioBot" target="_blank" rel="noopener">TS3AudioBot</a></span>
+      </div>
+    </div>
+  </div>
 </section>
 
-<script src="/nova-fx.js?v=8"></script>
-<script src="/app.js?v=8"></script>
-<script type="module" src="/nova-bg.js?v=8"></script>
-<script type="module" src="/nova-album.js?v=8"></script>
+<script src="/nova-fx.js?v=9"></script>
+<script src="/app.js?v=9"></script>
+<script type="module" src="/nova-bg.js?v=9"></script>
+<script type="module" src="/nova-album.js?v=9"></script>
 </body>
 </html>

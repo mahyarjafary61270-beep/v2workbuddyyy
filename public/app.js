@@ -27,6 +27,43 @@ const ICON = {
   repeatOne: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 12V9a3 3 0 0 1 3-3h14"/><path d="M7 21.5 3.5 18 7 14.5"/><path d="M20.5 12v3a3 3 0 0 1-3 3h-14"/><path d="M11.2 10.6 12.6 9.6V14" stroke-width="2"/></svg>',
 };
 
+/* ── inline SVG icon set (replaces the emoji that were used in buttons/badges) ── */
+const icoSvg = (body, cls = '') => `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`;
+const STROKE = (d, w = 2) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const ICO = {
+  play: icoSvg('<path d="M8 5.6v12.8a1 1 0 0 0 1.53.85l10.1-6.4a1 1 0 0 0 0-1.7L9.53 4.75A1 1 0 0 0 8 5.6Z" fill="currentColor"/>'),
+  plus: icoSvg(STROKE('M12 5.5v13M5.5 12h13', 2.2)),
+  queue: icoSvg(STROKE('M4 7h11M4 12h11M4 17h6') + STROKE('M17.6 13.4v6.6M14.3 16.7h6.6', 2)),
+  list: icoSvg(STROKE('M4 6h11M4 11h8M4 16h5') + STROKE('M19.4 4.6v9.1a2.6 2.6 0 1 1-2-2.52', 2)),
+  heart: icoSvg('<path d="M12 20.1c-1.4-.9-7.6-4.7-9.3-8.4A5.1 5.1 0 0 1 12 6.6a5.1 5.1 0 0 1 9.3 5.1c-1.7 3.7-7.9 7.5-9.3 8.4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'),
+  x: icoSvg(STROKE('M6.5 6.5l11 11M17.5 6.5l-11 11', 2.2)),
+  up: icoSvg(STROKE('M12 19V5.5M6.5 11 12 5.5 17.5 11', 2)),
+  down: icoSvg(STROKE('M12 5v13.5M6.5 13 12 18.5 17.5 13', 2)),
+  search: icoSvg('<circle cx="11" cy="11" r="6.3" fill="none" stroke="currentColor" stroke-width="2"/>' + STROKE('M15.8 15.8 20.5 20.5', 2)),
+  clock: icoSvg('<circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="1.8"/>' + STROKE('M12 7.6V12l3 1.9', 1.8)),
+  eye: icoSvg('<path d="M2.6 12S6.2 5.6 12 5.6 21.4 12 21.4 12 17.8 18.4 12 18.4 2.6 12 2.6 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.7" fill="currentColor"/>'),
+  headphones: icoSvg('<path d="M4.2 14.5v-2.2a7.8 7.8 0 0 1 15.6 0v2.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="3" y="13.6" width="4.2" height="6.6" rx="1.8" fill="currentColor"/><rect x="16.8" y="13.6" width="4.2" height="6.6" rx="1.8" fill="currentColor"/>'),
+  info: icoSvg('<circle cx="12" cy="12" r="8.8" fill="none" stroke="currentColor" stroke-width="1.8"/>' + STROKE('M12 11.2v5.4', 2.2) + '<circle cx="12" cy="7.9" r="1.25" fill="currentColor"/>'),
+  github: icoSvg('<path d="M12 .8C5.9.8 1 5.7 1 11.8c0 4.9 3.2 9 7.6 10.5.55.1.75-.24.75-.53v-1.9c-3.1.67-3.75-1.3-3.75-1.3-.5-1.28-1.23-1.62-1.23-1.62-1-.68.08-.67.08-.67 1.1.08 1.7 1.14 1.7 1.14.98 1.7 2.58 1.2 3.2.92.1-.72.38-1.2.7-1.48-2.45-.28-5.02-1.22-5.02-5.45 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.9 0 0 .93-.3 3.04 1.13a10.5 10.5 0 0 1 5.54 0c2.1-1.43 3.03-1.13 3.03-1.13.6 1.5.22 2.62.11 2.9.7.77 1.13 1.75 1.13 2.95 0 4.24-2.58 5.17-5.03 5.44.4.34.75 1 .75 2.03v3.02c0 .3.2.64.76.53A11 11 0 0 0 23 11.8C23 5.7 18.1.8 12 .8Z" fill="currentColor"/>'),
+  link: icoSvg(STROKE('M10 14a4 4 0 0 0 5.66 0l3.2-3.2a4 4 0 0 0-5.66-5.66l-1.2 1.2', 1.9) + STROKE('M14 10a4 4 0 0 0-5.66 0l-3.2 3.2a4 4 0 0 0 5.66 5.66l1.2-1.2', 1.9)),
+  power: icoSvg(STROKE('M12 3.2v8.2', 2.1) + STROKE('M7.3 6.6a7.2 7.2 0 1 0 9.4 0', 2.1)),
+  logout: icoSvg(STROKE('M14.5 4.5h3.2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3.2M10 8l-4 4 4 4M6 12h9.5', 1.9)),
+  trash: icoSvg(STROKE('M4.5 7h15M9.5 7V4.8h5V7M6.8 7l.9 12.2h8.6L17.2 7M10.2 10.5v5.5M13.8 10.5v5.5', 1.8)),
+  bolt: icoSvg('<path d="M13.2 2.5 5.4 13.4h5.4L9.9 21.5l7.9-11h-5.5l.9-8Z" fill="currentColor"/>'),
+  radio: icoSvg(STROKE('M4.5 9.5 16.5 5v4.5', 1.8) + '<rect x="3.2" y="9.5" width="17.6" height="10.2" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.4" cy="14.6" r="2.1" fill="currentColor"/>' + STROKE('M13 13.2h5M13 16.2h3.4', 1.7)),
+  external: icoSvg(STROKE('M14 4.8h5.2V10M19.2 4.8 11 13M10.5 6.2H7.2a2 2 0 0 0-2 2v8.6a2 2 0 0 0 2 2h8.6a2 2 0 0 0 2-2V13.5', 1.9)),
+};
+/* brand marks (SoundCloud / YouTube / Spotify) — used in badges, tabs and stats */
+const BRAND = {
+  soundcloud: icoSvg('<path d="M1.6 15.4v-2.2M3.3 16.2V10.8M5 16.8V8.9M6.7 17.1V7.7M8.4 17.2V7.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.9 17.2h8.6a3.1 3.1 0 0 0 .5-6.16 5.2 5.2 0 0 0-9.1-1.2v7.36Z" fill="currentColor"/>', 'brand brand-sc'),
+  youtube: icoSvg('<path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5A2.7 2.7 0 0 0 2.4 7.2 28 28 0 0 0 2 12a28 28 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9A28 28 0 0 0 22 12a28 28 0 0 0-.4-4.8Z" fill="currentColor"/><path class="cut" d="M10 15.1V8.9l5.2 3.1Z"/>', 'brand brand-yt'),
+  spotify: icoSvg('<circle cx="12" cy="12" r="9.6" fill="currentColor"/><path class="cut-stroke" d="M7.2 9.5c3.3-1 6.9-.7 9.6 1.1M7.9 12.4c2.7-.8 5.5-.5 7.7 1M8.6 15c2.1-.6 4.3-.4 6.1.8" fill="none" stroke-width="1.65" stroke-linecap="round"/>', 'brand brand-sp'),
+};
+const SRC_LABEL = { soundcloud: 'SoundCloud', youtube: 'YouTube', spotify: 'Spotify', radio: 'رادیو', url: 'لینک' };
+function brandIcon(src) {
+  return BRAND[src] || icoSvg(STROKE('M10 13.5a4 4 0 0 0 5.7 0l2.6-2.6a4 4 0 0 0-5.7-5.7l-1 1', 1.9) + STROKE('M14 10.5a4 4 0 0 0-5.7 0l-2.6 2.6a4 4 0 0 0 5.7 5.7l1-1', 1.9), 'brand');
+}
+
 // Only touch the DOM when the generated markup actually changed. Without this the
 // 3s state refresh would rebuild lists/cards constantly (killing hover states,
 // 3D tilt and entrance animations, and wasting layout work).
@@ -154,7 +191,7 @@ $('#wiz-finish').addEventListener('click', async () => {
         code: $('#wiz-code').value.trim(),
       },
     });
-    toast('NOVA راه‌اندازی شد! 🎉');
+    toast('NOVA راه‌اندازی شد!');
     enterApp();
   } catch (err) {
     wizErr(err.message === 'bad_code' ? 'کد فعال‌سازی اشتباه است.' : err.message);
@@ -348,10 +385,10 @@ function renderQueue() {
       <img src="${esc(coverOf(it))}" onerror="this.src='/assets/logo.png'">
       <div class="grow"><div class="t">${esc(it.title)}</div>${it.artist ? `<div class="sub">${esc(it.artist)}</div>` : ''}</div>
       <div class="acts">
-        <button class="btn btn-ghost btn-xs" data-qplay="${i}" title="پخش الان">▶</button>
-        <button class="btn btn-ghost btn-xs" data-qup="${i}" title="بالا">↑</button>
-        <button class="btn btn-ghost btn-xs" data-qdown="${i}" title="پایین">↓</button>
-        <button class="btn btn-ghost btn-xs" data-qdel="${i}" title="حذف">✕</button>
+        <button class="btn btn-ghost btn-xs ico-btn" data-qplay="${i}" title="پخش الان" aria-label="پخش الان">${ICO.play}</button>
+        <button class="btn btn-ghost btn-xs ico-btn" data-qup="${i}" title="یک قدم بالا" aria-label="بالا">${ICO.up}</button>
+        <button class="btn btn-ghost btn-xs ico-btn" data-qdown="${i}" title="یک قدم پایین" aria-label="پایین">${ICO.down}</button>
+        <button class="btn btn-ghost btn-xs ico-btn danger" data-qdel="${i}" title="حذف از صف" aria-label="حذف">${ICO.x}</button>
       </div>
     </li>`).join(''));
 }
@@ -391,12 +428,12 @@ function renderStats() {
   const bySrc = stats.bySource || {};
   const top = Object.entries(stats.byTrack || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
   setHTML($('#stats-box'), `
-    <dt>کل پخش‌ها</dt><dd>${fa(stats.plays || 0)}</dd>
-    <dt>یوتیوب</dt><dd>${fa(bySrc.youtube || 0)}</dd>
-    <dt>ساندکلاد</dt><dd>${fa(bySrc.soundcloud || 0)}</dd>
-    <dt>اسپاتیفای</dt><dd>${fa(bySrc.spotify || 0)}</dd>
-    <dt>رادیو</dt><dd>${fa(bySrc.radio || 0)}</dd>
-    ${top.length ? '<dt>محبوب‌ها</dt><dd>' + esc(top.map(([t, n]) => t + ' ×' + fa(n)).join('، ')) + '</dd>' : ''}
+    <dt>${ICO.bolt}<span>کل پخش‌ها</span></dt><dd>${fa(stats.plays || 0)}</dd>
+    <dt>${BRAND.youtube}<span>یوتیوب</span></dt><dd>${fa(bySrc.youtube || 0)}</dd>
+    <dt>${BRAND.soundcloud}<span>ساندکلاد</span></dt><dd>${fa(bySrc.soundcloud || 0)}</dd>
+    <dt>${BRAND.spotify}<span>اسپاتیفای</span></dt><dd>${fa(bySrc.spotify || 0)}</dd>
+    <dt>${ICO.radio}<span>رادیو</span></dt><dd>${fa(bySrc.radio || 0)}</dd>
+    ${top.length ? '<dt>' + ICO.heart + '<span>محبوب‌ها</span></dt><dd>' + esc(top.map(([t, n]) => t + ' ×' + fa(n)).join('، ')) + '</dd>' : ''}
   `);
 }
 
@@ -496,6 +533,7 @@ function renderSearchResults() {
   setHTML(box, arr.map((r, i) => {
     const dur = r.duration ? (r.duration > 10000 ? faTime(r.duration / 1000) : faTime(r.duration)) : '';
     const views = r.views ? fa(Number(r.views).toLocaleString('en-US').replace(/,/g, '،')) : '';
+    const liked = ((S.state && S.state.likes) || []).some((x) => x.id === r.id);
     return `
     <div class="result">
       <img src="${esc(coverOf(r))}" onerror="this.src='/assets/logo.png'">
@@ -503,17 +541,17 @@ function renderSearchResults() {
         <div class="t">${esc(r.title)}</div>
         <div class="a">${esc(r.artist || '')}</div>
         <div class="n">
-          <span class="src-badge badge-${r.source}">${r.source}</span>
-          ${dur ? '<span>⏱ ' + dur + '</span>' : ''}
-          ${views ? '<span>▶ ' + views + '</span>' : ''}
-          ${r.likes ? '<span>♥ ' + fa(r.likes) + '</span>' : ''}
+          <span class="src-badge badge-${esc(r.source)}">${brandIcon(r.source)}<span>${esc(SRC_LABEL[r.source] || r.source || '')}</span></span>
+          ${dur ? `<span class="n-stat">${ICO.clock}${dur}</span>` : ''}
+          ${views ? `<span class="n-stat">${ICO.eye}${views}</span>` : ''}
+          ${r.likes ? `<span class="n-stat">${ICO.heart}${fa(r.likes)}</span>` : ''}
         </div>
       </div>
       <div class="acts">
-        <button class="btn btn-primary btn-xs" data-play="${i}">▶ پخش</button>
-        <button class="btn btn-ghost btn-xs" data-addq="${i}">➕ صف</button>
-        <button class="btn btn-ghost btn-xs" data-addpl="${i}">📋 پلی‌لیست</button>
-        <button class="btn btn-ghost btn-xs" data-like="${i}">❤️</button>
+        <button class="btn btn-primary btn-xs" data-play="${i}" title="پخش">${ICO.play}<span>پخش</span></button>
+        <button class="btn btn-ghost btn-xs" data-addq="${i}" title="افزودن به صف">${ICO.queue}<span>صف</span></button>
+        <button class="btn btn-ghost btn-xs" data-addpl="${i}" title="افزودن به پلی‌لیست">${ICO.list}<span>پلی‌لیست</span></button>
+        <button class="btn btn-ghost btn-xs like-btn${liked ? ' liked' : ''}" data-like="${i}" title="لایک" aria-label="لایک" aria-pressed="${liked}">${ICO.heart}</button>
       </div>
     </div>`;
   }).join(''));
@@ -528,7 +566,7 @@ $('#search-results').addEventListener('click', (e) => {
   if (b.dataset.play !== undefined) playItem(item);
   else if (b.dataset.addq !== undefined) enqueueItem(item);
   else if (b.dataset.addpl !== undefined) openPlaylistMenu(e.clientX, e.clientY, item);
-  else if (b.dataset.like !== undefined) likeItem(item);
+  else if (b.dataset.like !== undefined) likeItem(item, b);
 });
 
 async function playItem(item) {
@@ -572,17 +610,46 @@ async function enqueueItem(item) {
     } else {
       await api('/queue', { method: 'POST', body: { ...item } });
     }
-    toast('به صف اضافه شد ➕');
+    toast('به صف اضافه شد');
     refreshState(true);
   } catch (err) { toastErr(err); }
 }
 
-async function likeItem(item) {
+// heart pop + ring + sparks; the button stays "liked" while the track is in likes
+function likePop(btn, wasLiked) {
+  btn.classList.add('liked');
+  btn.setAttribute('aria-pressed', 'true');
+  btn.classList.remove('pop');
+  void btn.offsetWidth; // restart the animation
+  btn.classList.add('pop');
+  const n = wasLiked ? 4 : 8;
+  for (let k = 0; k < n; k++) {
+    const s = document.createElement('i');
+    s.className = 'like-spark';
+    const ang = (Math.PI * 2 * k) / n + Math.random() * 0.5;
+    const dist = 15 + Math.random() * 12;
+    s.style.setProperty('--dx', (Math.cos(ang) * dist).toFixed(1) + 'px');
+    s.style.setProperty('--dy', (Math.sin(ang) * dist).toFixed(1) + 'px');
+    s.style.animationDelay = Math.round(Math.random() * 70) + 'ms';
+    btn.appendChild(s);
+    setTimeout(() => s.remove(), 850);
+  }
+  clearTimeout(btn._popT);
+  btn._popT = setTimeout(() => btn.classList.remove('pop'), 760);
+}
+
+async function likeItem(item, btn) {
+  const already = ((S.state && S.state.likes) || []).some((x) => x.id === item.id);
+  if (btn) likePop(btn, already);
+  if (already) { toast('این آهنگ از قبل لایک شده'); return; }
   try {
     await api('/like', { method: 'POST', body: item });
-    toast('لایک شد ❤️');
+    toast('به لایک‌ها اضافه شد');
     refreshState(true);
-  } catch (err) { toastErr(err); }
+  } catch (err) {
+    if (btn) { btn.classList.remove('liked', 'pop'); btn.setAttribute('aria-pressed', 'false'); }
+    toastErr(err);
+  }
 }
 
 /* playlist chooser popover */
@@ -592,8 +659,8 @@ function openPlaylistMenu(x, y, item) {
   const menu = document.createElement('div');
   menu.id = 'pl-menu';
   menu.style.cssText = 'position:fixed;z-index:60;background:var(--card2);border:1px solid var(--green);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:190px;box-shadow:0 10px 40px rgba(0,0,0,.5)';
-  menu.innerHTML = pls.map((p) => `<button class="btn btn-ghost btn-sm" data-plid="${p.id}">📋 ${esc(p.name)}</button>`).join('')
-    + '<button class="btn btn-primary btn-sm" id="pl-new">➕ پلی‌لیست جدید</button>';
+  menu.innerHTML = pls.map((p) => `<button class="btn btn-ghost btn-sm" data-plid="${p.id}">${ICO.list}<span>${esc(p.name)}</span></button>`).join('')
+    + `<button class="btn btn-primary btn-sm" id="pl-new">${ICO.plus}<span>پلی‌لیست جدید</span></button>`;
   document.body.appendChild(menu);
   const r = menu.getBoundingClientRect();
   menu.style.top = Math.min(y, window.innerHeight - r.height - 10) + 'px';
@@ -614,7 +681,7 @@ function openPlaylistMenu(x, y, item) {
       }
       if (plid) {
         await api('/playlists/' + plid + '/items', { method: 'POST', body: item });
-        toast('به پلی‌لیست اضافه شد 📋');
+        toast('به پلی‌لیست اضافه شد');
         refreshState(true);
       }
     } catch (err) { toastErr(err); }
@@ -725,7 +792,7 @@ function radioCard(r) {
   <div class="radio-card" data-radio="${esc(r.id)}">
     <div class="rc-glow"></div>
     <div class="rc-spot"></div>
-    ${r.custom ? `<button class="btn btn-ghost btn-xs rc-del" data-rdel="${esc(r.id)}">✕</button>` : ''}
+    ${r.custom ? `<button class="btn btn-ghost btn-xs ico-btn danger rc-del" data-rdel="${esc(r.id)}" title="حذف رادیو" aria-label="حذف رادیو">${ICO.x}</button>` : ''}
     <div class="rc-head">
       <div class="rc-art"><img class="rc-cover" src="/assets/logo.png" alt="" onerror="this.onerror=null;this.src='/assets/logo.png'"></div>
       <div class="rc-titles">
@@ -779,9 +846,11 @@ function patchRadioCard(r) {
   if (live && live.textContent !== liveText) live.textContent = liveText;
 
   const listeners = playing && S.state.listeners ? S.state.listeners.length : null;
-  const hint = listeners != null ? '🎧 ' + fa(listeners) + ' شنونده' : (r.custom ? '' : 'رسمی');
+  const hintHtml = listeners != null
+    ? ICO.headphones + '<span>' + fa(listeners) + ' شنونده</span>'
+    : (r.custom ? '' : 'رسمی');
   const lis = card.querySelector('.rc-listeners');
-  if (lis && lis.textContent !== hint) lis.textContent = hint;
+  if (lis) setHTML(lis, hintHtml);
 }
 function buildRadioGrid(grid, list, emptyText) {
   if (!grid) return;
@@ -829,7 +898,7 @@ async function radioClick(e) {
   if (!card) return;
   try {
     await api('/radio/play', { method: 'POST', body: { id: card.dataset.radio } });
-    toast('رادیو در حال پخش 📡');
+    toast('رادیو در حال پخش');
     refreshState(true);
   } catch (err) { toastErr(err); }
 }
@@ -891,7 +960,7 @@ $('#radio-add').addEventListener('click', async () => {
   try {
     await api('/radios', { method: 'POST', body: { name, url } });
     $('#radio-name').value = ''; $('#radio-url').value = '';
-    toast('رادیو اضافه شد 📡');
+    toast('رادیو اضافه شد');
     refreshState(true);
   } catch (err) { toastErr(err); }
 });
@@ -905,15 +974,15 @@ function renderPlaylists() {
     ? pls.map((p) => `<li data-pl="${p.id}" class="${S.activePlaylist === p.id ? 'active' : ''}">
         <span class="grow pl-list-name">${esc(p.name)}</span>
         <span class="sub">${fa((p.items || []).length)} آهنگ</span>
-        <button class="btn btn-ghost btn-xs" data-plplay="${p.id}">▶</button>
-        <button class="btn btn-ghost btn-xs" data-pldel="${p.id}">✕</button>
+        <button class="btn btn-ghost btn-xs ico-btn" data-plplay="${p.id}" title="پخش پلی‌لیست" aria-label="پخش پلی‌لیست">${ICO.play}</button>
+        <button class="btn btn-ghost btn-xs ico-btn danger" data-pldel="${p.id}" title="حذف پلی‌لیست" aria-label="حذف پلی‌لیست">${ICO.x}</button>
       </li>`).join('')
     : '<li class="empty">پلی‌لیستی نداری — یکی بساز</li>');
   renderPlaylistDetail();
 }
 function renderPlaylistDetail() {
   const pl = ((S.state && S.state.playlists) || []).find((p) => p.id === S.activePlaylist);
-  $('#pl-detail-title').textContent = pl ? '📋 ' + pl.name : 'یک پلی‌لیست را انتخاب کن';
+  setHTML($('#pl-detail-title'), pl ? ICO.list + '<span>' + esc(pl.name) + '</span>' : 'یک پلی‌لیست را انتخاب کن');
   $('#pl-add-row').hidden = !pl;
   const ul = $('#pl-items');
   if (!pl) { setHTML(ul, ''); return; }
@@ -925,9 +994,9 @@ function renderPlaylistDetail() {
         <img src="${esc(coverOf(it))}" onerror="this.src='/assets/logo.png'">
         <div class="grow"><div class="t">${esc(it.title)}</div>${it.artist ? `<div class="sub">${esc(it.artist)}</div>` : ''}</div>
         <div class="acts">
-          <button class="btn btn-ghost btn-xs" data-itplay="${i}">▶</button>
-          <button class="btn btn-ghost btn-xs" data-itq="${i}">➕</button>
-          <button class="btn btn-ghost btn-xs" data-itdel="${i}">✕</button>
+          <button class="btn btn-ghost btn-xs ico-btn" data-itplay="${i}" title="پخش" aria-label="پخش">${ICO.play}</button>
+          <button class="btn btn-ghost btn-xs ico-btn" data-itq="${i}" title="افزودن به صف" aria-label="افزودن به صف">${ICO.plus}</button>
+          <button class="btn btn-ghost btn-xs ico-btn danger" data-itdel="${i}" title="حذف از پلی‌لیست" aria-label="حذف">${ICO.x}</button>
         </div>
       </li>`).join('')
     : '<li class="empty">خالی است — از تب جستجو یا ایمپورت اسپاتیفای پرش کن</li>');
@@ -993,7 +1062,7 @@ $('#pl-import').addEventListener('click', async () => {
     const j = await api('/spotify', { method: 'POST', body: { link } });
     if (!j || !j.items || !j.items.length) throw new Error('موردی پیدا نشد');
     for (const it of j.items) await api('/playlists/' + S.activePlaylist + '/items', { method: 'POST', body: it });
-    toast(fa(j.items.length) + ' آهنگ به «' + (j.title || 'پلی‌لیست') + '» اضافه شد 💾');
+    toast(fa(j.items.length) + ' آهنگ به «' + (j.title || 'پلی‌لیست') + '» اضافه شد');
     $('#pl-import-link').value = '';
     refreshState(true);
   } catch (err) { toastErr(err); }
@@ -1009,11 +1078,11 @@ function renderLikes() {
         <img src="${esc(coverOf(it))}" onerror="this.src='/assets/logo.png'">
         <div class="grow"><div class="t">${esc(it.title)}</div>${it.artist ? `<div class="sub">${esc(it.artist)}</div>` : ''}</div>
         <div class="acts">
-          <button class="btn btn-ghost btn-xs" data-lkplay="${esc(it.id)}">▶</button>
-          <button class="btn btn-ghost btn-xs" data-lkdel="${esc(it.id)}">✕</button>
+          <button class="btn btn-ghost btn-xs ico-btn" data-lkplay="${esc(it.id)}" title="پخش" aria-label="پخش">${ICO.play}</button>
+          <button class="btn btn-ghost btn-xs ico-btn danger" data-lkdel="${esc(it.id)}" title="حذف از لایک‌ها" aria-label="حذف">${ICO.x}</button>
         </div>
       </li>`).join('')
-    : '<li class="empty">هنوز چیزی لایک نکردی ❤️</li>');
+    : `<li class="empty">${ICO.heart}<span>هنوز چیزی لایک نکردی</span></li>`);
 }
 $('#like-list').addEventListener('click', async (e) => {
   const play = e.target.closest('[data-lkplay]');
@@ -1077,5 +1146,26 @@ $('#set-save-perm').addEventListener('click', async () => {
 $('#tabs').addEventListener('click', (e) => {
   if (e.target.closest('[data-tab="settings"]')) fillSettings();
 });
+
+/* ─────────────────────────── about modal ─────────────────────────── */
+(function initAbout() {
+  const modal = $('#about-modal');
+  const btn = $('#about-btn');
+  if (!modal || !btn) return;
+  const open = () => {
+    modal.hidden = false;
+    document.body.classList.add('modal-open');
+    const c = modal.querySelector('.about-close');
+    if (c) c.focus({ preventScroll: true });
+  };
+  const close = () => {
+    if (modal.hidden) return;
+    modal.hidden = true;
+    document.body.classList.remove('modal-open');
+  };
+  btn.addEventListener('click', open);
+  modal.addEventListener('click', (e) => { if (e.target.closest('[data-about-close]')) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+})();
 
 boot();

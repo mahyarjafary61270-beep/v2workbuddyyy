@@ -3,6 +3,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const path = require('path');
+const { spawn } = require('child_process');
 const { verifyPassword } = require('./auth');
 const media = require('./media');
 const { DEFAULT_RADIOS, allRadios } = require('./radio');
@@ -451,6 +452,99 @@ function buildRoutes(ctx) {
 	// logs / console
 	r.get('/logs', (req, res) => {
 		res.json({ engine: engine.logRing, chat: ctx.chatLog.slice(-100) });
+	});
+
+	// ── live audio tap (feeds the 3D energy planet visualizer) ─────
+	// The engine plays the music inside TeamSpeak; the browser only needs the
+	// samples for a real-time FFT. This proxies the exact stream URL the bot is
+	// playing right now: mp3/aac/opus/ogg go straight through, HLS playlists and
+	// exotic containers fall back to an ffmpeg → mp3 transcode.
+	const FFMPEG_BIN = process.env.NOVA_FFMPEG_BIN || 'ffmpeg';
+	r.get('/tap', async (req, res) => {
+		const cur = bot.state.current;
+		const url = cur && cur.url;
+		if (!url) { res.status(404).json({ error: 'nothing_playing' }); return; }
+
+		let closed = false;
+		let upstream = null;
+		let ff = null;
+		let isHls = /\.m3u8(\?|$)/i.test(String(url));
+		const cleanup = () => {
+			closed = true;
+			try { if (upstream) upstream.abort(); } catch {}
+			try { if (ff) ff.kill('SIGKILL'); } catch {}
+		};
+		req.on('close', cleanup);
+		res.on('close', cleanup);
+
+		const waitDrain = () => new Promise((resolve) => {
+			const done = () => { res.off('drain', done); res.off('close', done); resolve(); };
+			res.once('drain', done);
+			res.once('close', done);
+		});
+		const baseHeaders = () => {
+			res.setHeader('Cache-Control', 'no-store, no-transform');
+			res.setHeader('Accept-Ranges', 'none');
+			res.setHeader('X-Accel-Buffering', 'no');
+		};
+
+		// 1) plain proxy: works for mp3 / aac / opus / ogg streams
+		try {
+			upstream = new AbortController();
+			const up = await fetch(url, {
+				redirect: 'follow',
+				signal: upstream.signal,
+				headers: {
+					'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+					'Accept': '*/*',
+					'Icy-MetaData': '0',
+				},
+			});
+			const ct = String(up.headers.get('content-type') || '').toLowerCase();
+			if (/mpegurl|m3u8/.test(ct)) isHls = true;
+			const playable = up.ok && up.body && !/mpegurl|m3u8|text\/|json|html/.test(ct);
+			if (playable) {
+				res.status(200);
+				baseHeaders();
+				res.setHeader('Content-Type', /^(audio|video|application\/ogg)/.test(ct) ? ct : 'audio/mpeg');
+				const reader = up.body.getReader();
+				try {
+					for (;;) {
+						const { done, value } = await reader.read();
+						if (done || closed) break;
+						if (!res.write(Buffer.from(value))) await waitDrain();
+					}
+				} catch {}
+				if (!closed) { try { res.end(); } catch {} }
+				return;
+			}
+			try { if (up.body) up.body.cancel(); } catch {}
+		} catch {
+			// fall through to ffmpeg
+		}
+		if (closed || res.headersSent) return;
+
+		// 2) ffmpeg fallback: HLS playlists, exotic containers, blocked direct fetch
+		res.status(200);
+		baseHeaders();
+		res.setHeader('Content-Type', 'audio/mpeg');
+		try {
+			// reconnect flags help flaky direct streams, but make ffmpeg hang on HLS playlists
+			const netArgs = isHls ? [] : ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5'];
+			ff = spawn(FFMPEG_BIN, [
+				'-hide_banner', '-loglevel', 'error', '-nostdin',
+				...netArgs,
+				'-i', url,
+				'-vn', '-ac', '2', '-ar', '44100', '-f', 'mp3', '-b:a', '128k', 'pipe:1',
+			], { stdio: ['ignore', 'pipe', 'ignore'] });
+		} catch {
+			try { res.end(); } catch {}
+			return;
+		}
+		ff.stdout.on('data', (chunk) => { if (!closed && !res.write(chunk)) { try { ff.stdout.pause(); } catch {} } });
+		res.on('drain', () => { try { if (ff && ff.stdout) ff.stdout.resume(); } catch {} });
+		ff.on('error', () => { if (!closed) { try { res.end(); } catch {} } });
+		ff.on('close', () => { if (!closed) { try { res.end(); } catch {} } });
 	});
 
 	return r;

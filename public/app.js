@@ -366,6 +366,8 @@ function renderPlayer() {
       frac: len > 0 ? elapsed / len : 0,
       shuffle: !!p.shuffle,
       repeat: p.repeat || 'off',
+      // radios keep one live stream per station: their changing live-title must not restart the tap
+      trackKey: cur.source === 'radio' ? ('radio:' + (cur.id || '')) : [cur.id || '', cur.source || '', title].join('|'),
     });
   }
 }

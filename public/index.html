@@ -10,19 +10,23 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="/style.css?v=12">
+<link rel="stylesheet" href="/style.css?v=13">
 <script type="importmap">
 { "imports": { "three": "/vendor/three/build/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
 </script>
 </head>
 <body>
 
-<!-- ═══════════ پس‌زمینهٔ سه‌بعدی ═══════════ -->
-<div class="bg-stage" aria-hidden="true">
-  <canvas id="bg-canvas"></canvas>
-  <div class="bg-overlay"></div>
-  <div class="bg-vignette"></div>
-</div>
+<!-- ═══════════ سیارهٔ انرژی سه‌بعدی (سمت چپ) ═══════════ -->
+<section class="planet-stage" id="planet-stage" aria-hidden="true">
+  <canvas id="planet-canvas"></canvas>
+  <div class="planet-vignette"></div>
+  <div class="planet-hud">
+    <span class="planet-hud-dot"></span>
+    <span class="planet-hud-title">NOVA ENERGY CORE</span>
+    <span class="planet-hud-state"></span>
+  </div>
+</section>
 <div class="grain" aria-hidden="true"></div>
 <div class="cursor-glow" id="cursor-glow" aria-hidden="true"></div>
 
@@ -94,6 +98,7 @@
 
 <!-- ═══════════ اپلیکیشن اصلی ═══════════ -->
 <section id="view-app" class="view" hidden>
+  <div class="app-panel" id="app-panel">
   <header class="topbar">
     <div class="topbar-brand">
       <div class="topbar-logo-wrap">
@@ -374,6 +379,7 @@
       </div>
     </div>
   </aside>
+  </div><!-- /.app-panel -->
 
   <!-- ═══════════ دربارهٔ NOVA ═══════════ -->
   <div class="about-modal" id="about-modal" hidden>
@@ -441,9 +447,9 @@
   </div>
 </section>
 
-<script src="/nova-fx.js?v=11"></script>
-<script src="/app.js?v=12"></script>
-<script type="module" src="/nova-bg.js?v=13"></script>
+<script src="/nova-fx.js?v=12"></script>
+<script src="/app.js?v=13"></script>
+<script type="module" src="/nova-planet.js?v=1"></script>
 <script type="module" src="/nova-album.js?v=11"></script>
 </body>
 </html>

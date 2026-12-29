@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#040706">
+<title>NOVA — بات موزیک TeamSpeak</title>
+<link rel="icon" href="/assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">
+{ "imports": { "three": "/vendor/three/build/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
+</script>
+</head>
+<body>
+
+<!-- ═══════════ پس‌زمینهٔ سه‌بعدی ═══════════ -->
+<div class="bg-stage" aria-hidden="true">
+  <canvas id="bg-canvas"></canvas>
+  <div class="bg-overlay"></div>
+  <div class="bg-vignette"></div>
+</div>
+<div class="grain" aria-hidden="true"></div>
+<div class="cursor-glow" id="cursor-glow" aria-hidden="true"></div>
+
+<!-- ═══════════ صفحه ورود ═══════════ -->
+<section id="view-login" class="view center-view" hidden>
+  <div class="auth-card">
+    <div class="auth-aura" aria-hidden="true"></div>
+    <div class="auth-logo-wrap">
+      <img src="/assets/logo.png" alt="NOVA" class="auth-logo">
+    </div>
+    <h1 class="brand-title">NOVA</h1>
+    <p class="auth-sub">بات موزیک TeamSpeak ۳</p>
+    <form id="login-form" class="form">
+      <label class="label">رمز پنل</label>
+      <input type="password" id="login-pass" class="input" autocomplete="current-password" required>
+      <button class="btn btn-primary btn-block" type="submit">ورود</button>
+      <p id="login-error" class="error" hidden></p>
+    </form>
+  </div>
+</section>
+
+<!-- ═══════════ ویزارد راه‌اندازی ═══════════ -->
+<section id="view-wizard" class="view center-view" hidden>
+  <div class="auth-card wizard">
+    <div class="auth-aura" aria-hidden="true"></div>
+    <div class="auth-logo-wrap sm">
+      <img src="/assets/logo.png" alt="NOVA" class="auth-logo sm">
+    </div>
+    <h1 class="brand-title sm">راه‌اندازی NOVA</h1>
+    <div class="wizard-steps"><span class="ws active" data-s="1">۱</span><span class="ws" data-s="2">۲</span><span class="ws" data-s="3">۳</span><span class="ws" data-s="4">۴</span></div>
+    <div class="wizard-page" data-p="1">
+      <h2>اتصال به سرور</h2>
+      <label class="label">آدرس سرور TS3</label>
+      <input class="input" id="wiz-host" placeholder="مثلاً ts.mysite.ir یا 1.2.3.4">
+      <div class="row2">
+        <div><label class="label">پورت</label><input class="input" id="wiz-port" value="9987" inputmode="numeric"></div>
+        <div><label class="label">رمز سرور (اختیاری)</label><input class="input" id="wiz-spw" type="password" placeholder="ندارد؟ خالی بگذار"></div>
+      </div>
+    </div>
+    <div class="wizard-page" data-p="2" hidden>
+      <h2>ادمین پنل</h2>
+      <label class="label">UID ادمین</label>
+      <input class="input ltr" id="wiz-admin-uid" placeholder="مثلاً sDlOc5vODwFdj8N5wfkMPxr7ooI=" dir="ltr">
+      <p class="hint">TeamSpeak → Tools → Identities → شناسه فعلی‌ات؛ UID در پایین همان پنجره یا در بنر کاربر دیده می‌شود. این UID فقط برای مجوز دستورهای ادمین استفاده می‌شود.</p>
+      <label class="label">نام بات در تیم‌اسپیک</label>
+      <input class="input" id="wiz-botname" value="NOVA">
+    </div>
+    <div class="wizard-page" data-p="3" hidden>
+      <h2>رمز پنل</h2>
+      <label class="label">یک رمز برای ورود به پنل بساز</label>
+      <input class="input" id="wiz-pass" type="password" autocomplete="new-password">
+      <label class="label">تکرار رمز</label>
+      <input class="input" id="wiz-pass2" type="password" autocomplete="new-password">
+      <p class="hint">حداقل ۶ کاراکتر. این رمز بعداً از بخش تنظیمات قابل تغییر نیست — برای تغییر با مهیار هماهنگ کن یا متغیر NOVA_SETUP_CODE را ریست کن.</p>
+    </div>
+    <div class="wizard-page" data-p="4" hidden>
+      <h2>کد فعال‌سازی</h2>
+      <p class="hint">برای اینکه غریبه‌ها پنل را تصاحب نکنند، یک کد یک‌بارمصرف در لاگ Railway چاپ شده است: تب Deployments → View Logs و دنبال عبارت <code>NOVA SETUP CODE</code> بگرد.</p>
+      <input class="input ltr big" id="wiz-code" placeholder="۶ رقم" dir="ltr" inputmode="numeric">
+    </div>
+    <div class="wizard-nav">
+      <button class="btn btn-ghost" id="wiz-back" type="button">قبلی</button>
+      <button class="btn btn-primary" id="wiz-next" type="button">بعدی</button>
+      <button class="btn btn-primary" id="wiz-finish" type="button" hidden>شروع 🚀</button>
+    </div>
+    <p id="wiz-error" class="error" hidden></p>
+  </div>
+</section>
+
+<!-- ═══════════ اپلیکیشن اصلی ═══════════ -->
+<section id="view-app" class="view" hidden>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="topbar-logo-wrap">
+        <img src="/assets/logo.png" alt="" class="topbar-logo">
+      </div>
+      <div class="topbar-brand-text">
+        <span class="topbar-name">NOVA</span>
+        <span class="topbar-tag">TS3 MUSIC</span>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="bot">بات</button>
+      <button class="tab" data-tab="search">جستجو</button>
+      <button class="tab" data-tab="radio">رادیو</button>
+      <button class="tab" data-tab="playlists">پلی‌لیست</button>
+      <button class="tab" data-tab="settings">تنظیمات</button>
+    </nav>
+    <button class="btn btn-ghost btn-sm" id="logout-btn">خروج</button>
+  </header>
+
+  <main class="main">
+    <!-- ── تب بات ── -->
+    <div class="tab-page" data-page="bot">
+      <div class="grid bot-grid">
+        <section class="card player-card">
+          <div class="player-aura" aria-hidden="true"></div>
+          <div class="now-playing">
+            <div class="album-stage" id="album-stage">
+              <div class="album-glow" id="album-glow" aria-hidden="true"></div>
+              <img id="np-cover" class="np-cover np-cover-src" src="/assets/logo.png" alt="">
+              <canvas id="album-canvas" class="album-canvas" aria-hidden="true"></canvas>
+              <div class="album-chip" aria-hidden="true"><span class="pulse"></span>NOW PLAYING</div>
+            </div>
+            <div class="np-meta">
+              <div class="np-eyebrow"><span class="pulse"></span>در حال پخش</div>
+              <div id="np-title" class="np-title">—</div>
+              <div id="np-artist" class="np-artist"></div>
+              <div class="np-progress">
+                <span id="np-pos" class="time">0:00</span>
+                <div class="bar" id="np-bar-wrap"><div class="bar-fill" id="np-bar"></div></div>
+                <span id="np-len" class="time">0:00</span>
+              </div>
+              <div class="np-controls">
+                <button class="icobtn" id="ctl-prev" title="قبلی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 6.2v11.6a1 1 0 0 1-1.55.83l-8.9-5.8a1 1 0 0 1 0-1.66l8.9-5.8A1 1 0 0 1 19 6.2Z" fill="currentColor"/></svg></button>
+                <button class="icobtn big" id="ctl-pause" title="پخش/توقف"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/></svg></button>
+                <button class="icobtn" id="ctl-stop" title="توقف کامل"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.6" fill="currentColor"/></svg></button>
+                <button class="icobtn" id="ctl-next" title="بعدی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 6.2v11.6a1 1 0 0 0 1.55.83l8.9-5.8a1 1 0 0 0 0-1.66l-8.9-5.8A1 1 0 0 0 5 6.2Z" fill="currentColor"/></svg></button>
+                <span class="ctl-sep" aria-hidden="true"></span>
+                <button class="icobtn" id="ctl-shuffle" title="بر زدن"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h4v4"/><path d="M4 20 20 4"/><path d="M16 20h4v-4"/><path d="M4 4l4.5 4.5"/><path d="M14.5 14.5 20 20"/></svg></button>
+                <button class="icobtn" id="ctl-repeat" title="تکرار"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 12V9a3 3 0 0 1 3-3h14"/><path d="M7 21.5 3.5 18 7 14.5"/><path d="M20.5 12v3a3 3 0 0 1-3 3h-14"/></svg></button>
+              </div>
+              <div class="np-volume">
+                <span class="vol-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.8v4.4h3.1l4.4 3.4V6.4L7.1 9.8H4Z" fill="currentColor"/><path d="M15 9.2a4.2 4.2 0 0 1 0 5.6M17.6 6.6a7.8 7.8 0 0 1 0 10.8" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></span>
+                <input type="range" id="ctl-volume" min="0" max="100" value="50">
+                <b id="ctl-volume-val">50</b>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card status-card">
+          <h3 class="card-title">وضعیت بات</h3>
+          <div class="status-line"><span class="dot" id="st-dot"></span><b id="st-text">…</b></div>
+          <dl class="kv">
+            <dt>سرور</dt><dd id="st-server">—</dd>
+            <dt>کانال فعلی</dt><dd id="st-channel">—</dd>
+            <dt>نام بات</dt><dd id="st-name">—</dd>
+            <dt>شنوندگان</dt><dd id="st-listeners">—</dd>
+          </dl>
+          <div class="btn-row">
+            <button class="btn btn-ghost btn-sm" id="btn-connect">اتصال</button>
+            <button class="btn btn-ghost btn-sm" id="btn-disconnect">قطع اتصال</button>
+          </div>
+        </section>
+
+        <section class="card queue-card">
+          <h3 class="card-title">صف پخش <span class="chip" id="queue-count">۰</span>
+            <button class="btn btn-ghost btn-xs" id="queue-clear" style="float:left">پاک کردن</button>
+          </h3>
+          <ul class="list" id="queue-list"></ul>
+        </section>
+
+        <section class="card listeners-card">
+          <h3 class="card-title">شنوندگان کانال</h3>
+          <ul class="list chips" id="listener-list"></ul>
+          <h3 class="card-title" style="margin-top:18px">آمار پخش</h3>
+          <dl class="kv" id="stats-box"></dl>
+        </section>
+      </div>
+
+      <section class="card console-card">
+        <h3 class="card-title">لاگ و کنسول</h3>
+        <div class="console" id="console"></div>
+      </section>
+    </div>
+
+    <!-- ── تب جستجو ── -->
+    <div class="tab-page" data-page="search" hidden>
+      <div class="search-head">
+        <div class="search-tabs" id="search-tabs">
+          <button class="stab active" data-stab="soundcloud">SoundCloud</button>
+          <button class="stab" data-stab="youtube">YouTube</button>
+          <button class="stab" data-tabname="spotify" data-stab="spotify">Spotify</button>
+        </div>
+        <div class="search-bar">
+          <input class="input" id="search-input" placeholder="جستجوی آهنگ، خواننده…">
+          <button class="btn btn-primary" id="search-btn">جستجو</button>
+        </div>
+        <div class="sort-row" id="sort-row" hidden>
+          <label class="label">مرتب‌سازی:</label>
+          <select class="input select" id="search-sort">
+            <option value="relevant">مرتبط‌ترین</option>
+            <option value="newest">جدیدترین</option>
+            <option value="popular">محبوب‌ترین</option>
+          </select>
+        </div>
+      </div>
+      <div id="search-results" class="results"></div>
+      <p id="search-status" class="hint" hidden></p>
+    </div>
+
+    <!-- ── تب رادیو ── -->
+    <div class="tab-page" data-page="radio" hidden>
+      <h3 class="section-title"><span class="section-line"></span>رادیوهای پیش‌فرض</h3>
+      <div class="radio-grid" id="radio-grid"></div>
+      <h3 class="section-title" style="margin-top:34px"><span class="section-line"></span>رادیوهای من</h3>
+      <div class="radio-grid" id="radio-custom-grid"></div>
+      <div class="card add-radio-card">
+        <h3 class="card-title">افزودن رادیو (لینک استریم)</h3>
+        <div class="row2">
+          <input class="input" id="radio-name" placeholder="نام رادیو">
+          <input class="input ltr" id="radio-url" placeholder="https://stream.example.com/live.mp3" dir="ltr">
+          <button class="btn btn-primary" id="radio-add">افزودن</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── تب پلی‌لیست ── -->
+    <div class="tab-page" data-page="playlists" hidden>
+      <div class="pl-layout">
+        <div class="card pl-side">
+          <h3 class="card-title">پلی‌لیست‌های من</h3>
+          <div class="row2">
+            <input class="input" id="pl-name" placeholder="نام پلی‌لیست جدید">
+            <button class="btn btn-primary" id="pl-add">ساخت</button>
+          </div>
+          <ul class="list" id="pl-list"></ul>
+          <h3 class="card-title" style="margin-top:18px">❤️ لایک‌شده‌ها</h3>
+          <ul class="list" id="like-list"></ul>
+        </div>
+        <div class="card pl-main">
+          <h3 class="card-title" id="pl-detail-title">یک پلی‌لیست را انتخاب کن</h3>
+          <div class="row2" id="pl-add-row" hidden>
+            <input class="input ltr" id="pl-import-link" dir="ltr" placeholder="لینک اسپاتیفای برای ایمپورت…">
+            <button class="btn btn-ghost btn-sm" id="pl-import">ایمپورت اسپاتیفای</button>
+          </div>
+          <ul class="list" id="pl-items"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── تب تنظیمات ── -->
+    <div class="tab-page" data-page="settings" hidden>
+      <div class="grid settings-grid">
+        <section class="card">
+          <h3 class="card-title">اتصال سرور</h3>
+          <label class="label">آدرس سرور</label>
+          <input class="input ltr" id="set-host" dir="ltr">
+          <div class="row2">
+            <div><label class="label">پورت</label><input class="input" id="set-port" dir="ltr"></div>
+            <div><label class="label">رمز سرور جدید (اختیاری)</label><input class="input" id="set-spw" type="password" placeholder="بدون تغییر"></div>
+          </div>
+          <label class="label">کانال پیش‌فرض بات (مسیر یا /id)</label>
+          <input class="input ltr" id="set-channel" dir="ltr" placeholder="مثلاً Lobby یا /5">
+          <button class="btn btn-primary" id="set-save-conn">ذخیره و اتصال مجدد</button>
+        </section>
+        <section class="card">
+          <h3 class="card-title">دسترسی‌ها</h3>
+          <label class="label">UIDهای ادمین (هر خط یک UID)</label>
+          <textarea class="input ltr" id="set-admins" rows="3" dir="ltr"></textarea>
+          <label class="label">چه کسی می‌تواند !come بزند؟</label>
+          <select class="input select" id="set-come">
+            <option value="all">همه اعضا</option>
+            <option value="admin">فقط ادمین‌ها</option>
+          </select>
+          <button class="btn btn-primary" id="set-save-perm">ذخیره</button>
+        </section>
+        <section class="card">
+          <h3 class="card-title">دستورهای چت</h3>
+          <p class="hint">این دستورها را داخل چت TeamSpeak بفرست (فارسی پاسخ می‌گیرید):</p>
+          <code class="cmds">!play لینک • !sc متن • !radio • !come • !uid • !song • !queue • !pause • !stop • !next • !previous • !seek • !volume • !random • !repeat • !help</code>
+          <p class="hint">قطع اتصال فقط با ادمین: <code>!disconnect</code></p>
+        </section>
+        <section class="card">
+          <h3 class="card-title">درباره</h3>
+          <p class="hint">NOVA — بات موزیک TeamSpeak ۳<br>ساخته‌شده توسط مهیار • مجوز MIT<br>هسته صوتی: <a href="https://github.com/Splamy/TS3AudioBot" target="_blank" rel="noopener">TS3AudioBot</a></p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- نوتیفیکیشن -->
+  <div class="toast" id="toast" hidden></div>
+
+  <!-- پخش‌کنندهٔ چسبان (Dock) -->
+  <aside class="dock" id="dock" aria-label="پخش‌کننده موزیک">
+    <div class="dock-inner">
+      <div class="dock-track">
+        <div class="dock-cover-wrap">
+          <img id="dock-cover" src="/assets/logo.png" alt="" onerror="this.onerror=null;this.src='/assets/logo.png'">
+        </div>
+        <div class="dock-meta">
+          <div class="dock-title" id="dock-title">چیزی در حال پخش نیست</div>
+          <div class="dock-artist" id="dock-artist"></div>
+        </div>
+      </div>
+      <div class="dock-center">
+        <div class="dock-controls">
+          <button class="dock-btn" id="dock-prev" title="قبلی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 6.2v11.6a1 1 0 0 1-1.55.83l-8.9-5.8a1 1 0 0 1 0-1.66l8.9-5.8A1 1 0 0 1 19 6.2Z" fill="currentColor"/></svg></button>
+          <button class="dock-btn primary" id="dock-pause" title="پخش/توقف">
+            <svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/></svg>
+            <svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.53.85l10.1-6.4a1 1 0 0 0 0-1.7L9.53 4.75A1 1 0 0 0 8 5.6Z" fill="currentColor"/></svg>
+          </button>
+          <button class="dock-btn" id="dock-next" title="بعدی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 6.2v11.6a1 1 0 0 0 1.55.83l8.9-5.8a1 1 0 0 0 0-1.66l-8.9-5.8A1 1 0 0 0 5 6.2Z" fill="currentColor"/></svg></button>
+        </div>
+        <div class="dock-times">
+          <span id="dock-pos" class="time">0:00</span>
+          <div class="bar dock-bar" id="dock-bar"><div class="bar-fill" id="dock-bar-fill"></div></div>
+          <span id="dock-len" class="time">0:00</span>
+        </div>
+      </div>
+      <div class="dock-right">
+        <div class="dock-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <button class="dock-btn sm" id="dock-shuffle" title="بر زدن"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h4v4"/><path d="M4 20 20 4"/><path d="M16 20h4v-4"/><path d="M4 4l4.5 4.5"/><path d="M14.5 14.5 20 20"/></svg></button>
+        <button class="dock-btn sm" id="dock-repeat" title="تکرار"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 12V9a3 3 0 0 1 3-3h14"/><path d="M7 21.5 3.5 18 7 14.5"/><path d="M20.5 12v3a3 3 0 0 1-3 3h-14"/></svg></button>
+        <div class="dock-vol">
+          <span class="vol-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.8v4.4h3.1l4.4 3.4V6.4L7.1 9.8H4Z" fill="currentColor"/><path d="M15 9.2a4.2 4.2 0 0 1 0 5.6M17.6 6.6a7.8 7.8 0 0 1 0 10.8" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></span>
+          <input type="range" id="dock-volume" min="0" max="100" value="50">
+        </div>
+      </div>
+    </div>
+  </aside>
+</section>
+
+<script src="/nova-fx.js"></script>
+<script src="/app.js"></script>
+<script type="module" src="/nova-bg.js"></script>
+<script type="module" src="/nova-album.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# NOVA — Bot & Panel
+node_modules/
+data/
+*.log
+.env
+
+# TS3AudioBot runtime files
+ts3audiobot.db
+bots/
+rights.toml
+ts3audiobot.toml
+plugins/*.cs.new

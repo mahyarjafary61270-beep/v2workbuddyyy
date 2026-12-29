@@ -5,6 +5,9 @@ FROM node:20-bullseye-slim
 # نکته: مخازن bullseye به archive.debian.org منتقل شده‌اند؛ آدرس‌های deb.debian.org
 # دیگر بسته‌های security را برنمی‌گردانند و نصب با خطای 404 شکست می‌خورد.
 # (به bookworm هم سوییچ نمی‌کنیم چون OpenSSL 3 دارد و موتور .NET Core 3.1 به libssl1.1 نیاز دارد.)
+# نکتهٔ libopus: موتور صوتی کتابخانه را با نام «libopus» (dlopen → libopus.so) صدا می‌زند،
+# ولی بستهٔ libopus0 فقط libopus.so.0 را نصب می‌کند؛ بدون symlink خطای
+# «Couldn't find libopus» می‌دهد. برای همین بعد از نصب، libopus.so را لینک می‌کنیم.
 RUN rm -f /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources \
     && printf '%s\n' \
         'deb http://archive.debian.org/debian bullseye main' \
@@ -13,6 +16,8 @@ RUN rm -f /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources \
     && apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=3 update \
     && apt-get install -y --no-install-recommends \
         ffmpeg libopus0 libicu67 libssl1.1 ca-certificates curl \
+    && ln -sf libopus.so.0 /usr/lib/x86_64-linux-gnu/libopus.so \
+    && ldconfig \
     && rm -rf /var/lib/apt/lists/*
 
 # اگر libicu در دسترس نبود موتور بدون globalization بالا بیاید

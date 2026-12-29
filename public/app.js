@@ -203,6 +203,7 @@ let sse = null;
 function enterApp() {
   showView('app');
   refreshState();
+  loadLogs();
   prefetchRadioMeta();
 }
 function startSSE() {
@@ -430,11 +431,20 @@ function renderQueue() {
   $('#queue-count').textContent = fa(q.length);
   if (queueDrag && queueDrag.active) return; // keep the list stable under the user's finger
   const ul = $('#queue-list');
-  if (!q.length) { setHTML(ul, `<li class="empty queue-empty">${ICO.queue}<span>صف خالی است — از تب جستجو یا چت بات پرش کن</span></li>`); return; }
+  if (!q.length) {
+    setHTML(ul, `<li class="empty queue-empty">${ICO.queue}<span>صف خالی است — از تب جستجو یا چت بات پرش کن</span><button class="btn btn-primary btn-sm" type="button" data-goto="search">${ICO.search}<span>جستجوی آهنگ</span></button></li>`);
+    return;
+  }
   setHTML(ul, q.map(queueRowHtml).join(''));
 }
 $('#queue-list').addEventListener('click', async (e) => {
   if (queueDragAt && Date.now() - queueDragAt < 350) return; // the tap was the end of a drag
+  const go = e.target.closest('[data-goto]');
+  if (go) {
+    const tab = [...$$('.tab')].find((t) => t.dataset.tab === go.dataset.goto);
+    if (tab) tab.click();
+    return;
+  }
   const b = e.target.closest('button');
   if (!b) return;
   const i = +(b.dataset.qplay ?? b.dataset.qdel ?? b.dataset.qup ?? b.dataset.qdown);
@@ -625,6 +635,8 @@ function renderListeners() {
   setHTML(ul, list.length
     ? list.map((c) => `<li>${esc(c.name || '؟')}</li>`).join('')
     : '<li class="empty">کسی در کانال بات نیست</li>');
+  const cnt = $('#listener-count');
+  if (cnt) cnt.textContent = fa(list.length);
 }
 function renderStats() {
   const stats = (S.state && S.state.stats) || {};

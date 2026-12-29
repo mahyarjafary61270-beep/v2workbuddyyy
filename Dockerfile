@@ -1,9 +1,18 @@
 FROM node:20-bullseye-slim
 
-# موتور صوتی TS3AudioBot (.NET) به libicu و libssl1.1 (دبیان bullseye) و
-# به ffmpeg و libopus برای کدک صدا نیاز دارد
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg libopus0 libicu67 ca-certificates curl \
+# موتور صوتی TS3AudioBot (.NET Core 3.1) به libssl1.1 و libicu67 (دبیان bullseye) و
+# به ffmpeg و libopus برای کدک صدا نیاز دارد.
+# نکته: مخازن bullseye به archive.debian.org منتقل شده‌اند؛ آدرس‌های deb.debian.org
+# دیگر بسته‌های security را برنمی‌گردانند و نصب با خطای 404 شکست می‌خورد.
+# (به bookworm هم سوییچ نمی‌کنیم چون OpenSSL 3 دارد و موتور .NET Core 3.1 به libssl1.1 نیاز دارد.)
+RUN rm -f /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources \
+    && printf '%s\n' \
+        'deb http://archive.debian.org/debian bullseye main' \
+        'deb http://archive.debian.org/debian-security bullseye-security main' \
+        > /etc/apt/sources.list \
+    && apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=3 update \
+    && apt-get install -y --no-install-recommends \
+        ffmpeg libopus0 libicu67 libssl1.1 ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 
 # اگر libicu در دسترس نبود موتور بدون globalization بالا بیاید

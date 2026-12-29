@@ -35,7 +35,7 @@ function init() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.setClearColor(BG_COLOR, 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.12;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(BG_COLOR);
@@ -50,11 +50,11 @@ function init() {
 
   /* ── wave field (reference grid: AMOUNTX × AMOUNTY points on the XZ plane) ── */
   const small = window.innerWidth < 760;
-  const AMOUNTX = reduceMotion ? 72 : (small ? 78 : 100);
-  const AMOUNTY = reduceMotion ? 32 : (small ? 34 : 46);
-  const SEP_X = 1.36;
-  const SEP_Z = 1.4667;
-  const Z_CENTER = -7;
+  const AMOUNTX = reduceMotion ? 84 : (small ? 90 : 126);
+  const AMOUNTY = reduceMotion ? 36 : (small ? 38 : 52);
+  const SEP_X = 1.37;
+  const SEP_Z = 1.45;
+  const Z_CENTER = -9;
   const WAVE_Y = -4;
   const HALF_WIDTH = ((AMOUNTX - 1) * SEP_X) / 2;
   const HALF_DEPTH = ((AMOUNTY - 1) * SEP_Z) / 2;
@@ -85,12 +85,12 @@ function init() {
   const waveUniforms = {
     uTime: { value: 0 },
     uPhase: { value: 0 },                                   // the reference's "count"
-    uHeight: { value: reduceMotion ? 1.4 : 2.0 },           // crest height in world units
-    uSize: { value: 1.3 },
+    uHeight: { value: reduceMotion ? 1.6 : 2.4 },           // crest height in world units
+    uSize: { value: 1.55 },
     uViewScale: { value: pixelRatio() * Math.min(1.6, Math.max(0.7, window.innerHeight / 900)) },
     uEnergy: { value: 0 },                                  // 0 idle → 1 playing
-    uFadeNear: { value: 74 },                               // view depth where the far fade starts
-    uFadeFar: { value: 106 },                               // view depth where particles vanish
+    uFadeNear: { value: 84 },                               // view depth where the far fade starts
+    uFadeFar: { value: 110 },                               // view depth where particles vanish
     uNearZ: { value: NEAR_Z },
     uHalfWidth: { value: HALF_WIDTH },
     uColor: { value: accent },
@@ -132,22 +132,22 @@ function init() {
         p.y += h * uHeight;
 
         float crest = clamp(h * 0.42 + 0.5, 0.0, 1.0);
-        float twinkle = 0.74 + 0.26 * sin(uTime * 1.1 + aSeed * 41.0);
+        float twinkle = 0.76 + 0.24 * sin(uTime * 1.1 + aSeed * 41.0);
 
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float depth = max(1.0, -mv.z);
 
-        float size = (0.5 + crest * 1.55) * (0.88 + aSeed * 0.24);
+        float size = (0.55 + crest * 1.7) * (0.88 + aSeed * 0.24);
         gl_PointSize = size * uSize * uViewScale * (140.0 / depth) * (1.0 + uEnergy * 0.18);
         gl_Position = projectionMatrix * mv;
 
         // fade distant rows, the side edges and the very near edge into the dark
         float fadeFar = 1.0 - smoothstep(uFadeNear, uFadeFar, depth);
-        float fadeSide = 1.0 - smoothstep(0.78, 1.0, abs(position.x) / uHalfWidth);
+        float fadeSide = 1.0 - smoothstep(0.80, 1.0, abs(position.x) / uHalfWidth);
         float fadeNear = 1.0 - smoothstep(uNearZ - 10.0, uNearZ, position.z);
 
-        vAlpha = fadeFar * fadeSide * fadeNear * (0.30 + 0.70 * crest) * twinkle * mix(0.82, 1.0, uEnergy);
-        vColor = mix(uColor, uCore, pow(crest, 3.0) * 0.55);
+        vAlpha = fadeFar * fadeSide * fadeNear * (0.40 + 0.60 * crest) * twinkle * mix(0.84, 1.0, uEnergy);
+        vColor = mix(uColor, uCore, pow(crest, 3.0) * 0.6);
       }
     `,
     fragmentShader: /* glsl */`
@@ -170,13 +170,13 @@ function init() {
   scene.add(wave);
 
   /* ── slow floating dust for depth ── */
-  const DUST = reduceMotion ? 110 : (small ? 160 : 260);
+  const DUST = reduceMotion ? 130 : (small ? 190 : 320);
   const DUST_RANGE_Y = 34;
   const dPos = new Float32Array(DUST * 3);
   const dSeed = new Float32Array(DUST);
   const dSize = new Float32Array(DUST);
   for (let i = 0; i < DUST; i++) {
-    dPos[i * 3] = (Math.random() - 0.5) * 124;
+    dPos[i * 3] = (Math.random() - 0.5) * 170;
     dPos[i * 3 + 1] = Math.random() * DUST_RANGE_Y;
     dPos[i * 3 + 2] = -45 + Math.random() * 73;
     dSeed[i] = Math.random();
@@ -192,8 +192,8 @@ function init() {
     uSize: { value: 1.15 },
     uViewScale: { value: waveUniforms.uViewScale.value },
     uEnergy: { value: 0 },
-    uFadeNear: { value: 74 },
-    uFadeFar: { value: 106 },
+    uFadeNear: { value: 84 },
+    uFadeFar: { value: 110 },
     uBaseY: { value: WAVE_Y },
     uRangeY: { value: DUST_RANGE_Y },
     uColor: { value: accent },
@@ -235,7 +235,7 @@ function init() {
 
         float tw = 0.45 + 0.55 * sin(uTime * (0.5 + aSeed * 0.9) + aSeed * 37.0);
         float fade = 1.0 - smoothstep(uFadeNear, uFadeFar, depth);
-        vAlpha = fade * (0.10 + 0.26 * tw) * mix(0.85, 1.0, uEnergy);
+        vAlpha = fade * (0.12 + 0.30 * tw) * mix(0.85, 1.0, uEnergy);
         vColor = mix(uColor, uCore, 0.3);
       }
     `,
@@ -260,7 +260,7 @@ function init() {
   composer.setPixelRatio(pixelRatio());
   composer.setSize(window.innerWidth, window.innerHeight);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.58, 0.75, 0.18);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.72, 0.8, 0.14);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
@@ -313,11 +313,11 @@ function init() {
     phase += dt * motion * (1.15 + energy * 1.35);
     waveUniforms.uTime.value = t;
     waveUniforms.uPhase.value = phase;
-    waveUniforms.uHeight.value = (reduceMotion ? 1.4 : 2.0) + energy * 1.7;
+    waveUniforms.uHeight.value = (reduceMotion ? 1.6 : 2.4) + energy * 2.0;
     waveUniforms.uEnergy.value = energy;
     dustUniforms.uTime.value = t;
     dustUniforms.uEnergy.value = energy;
-    bloom.strength = 0.58 + energy * 0.16;
+    bloom.strength = 0.72 + energy * 0.18;
 
     // accent color easing
     accent.lerp(targetAccent, 1 - Math.exp(-dt * 1.8));

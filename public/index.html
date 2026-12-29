@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="/style.css?v=11">
+<link rel="stylesheet" href="/style.css?v=12">
 <script type="importmap">
 { "imports": { "three": "/vendor/three/build/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
 </script>
@@ -163,30 +163,9 @@
           </div>
         </section>
 
-        <section class="card status-card">
-          <h3 class="card-title">وضعیت بات</h3>
-          <div class="status-line"><span class="dot" id="st-dot"></span><b id="st-text">…</b></div>
-          <dl class="kv">
-            <dt>سرور</dt><dd id="st-server">—</dd>
-            <dt>کانال فعلی</dt><dd id="st-channel">—</dd>
-            <dt>نام بات</dt><dd id="st-name">—</dd>
-            <dt>شنوندگان</dt><dd id="st-listeners">—</dd>
-          </dl>
-          <div class="btn-row">
-            <button class="btn btn-ghost btn-sm" id="btn-connect">
-              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2.5 5.4 13.4h5.4L9.9 21.5l7.9-11h-5.5l.9-8Z" fill="currentColor"/></svg>
-              <span>اتصال</span>
-            </button>
-            <button class="btn btn-ghost btn-sm" id="btn-disconnect">
-              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2v8.2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M7.3 6.6a7.2 7.2 0 1 0 9.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
-              <span>قطع اتصال</span>
-            </button>
-          </div>
-        </section>
-
         <section class="card queue-card">
           <h3 class="card-title">صف پخش <span class="chip" id="queue-count">۰</span>
-            <button class="btn btn-ghost btn-xs" id="queue-clear" style="float:left">
+            <button class="btn btn-ghost btn-xs title-act" id="queue-clear">
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.8 7l.9 12.2h8.6L17.2 7M10.2 10.5v5.5M13.8 10.5v5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span>پاک کردن</span>
             </button>
@@ -194,18 +173,41 @@
           <ul class="list" id="queue-list"></ul>
         </section>
 
-        <section class="card listeners-card">
-          <h3 class="card-title">شنوندگان کانال</h3>
-          <ul class="list chips" id="listener-list"></ul>
-          <h3 class="card-title" style="margin-top:18px">آمار پخش</h3>
-          <dl class="kv" id="stats-box"></dl>
+        <div class="bot-side">
+          <section class="card status-card">
+            <h3 class="card-title">وضعیت بات</h3>
+            <div class="status-line"><span class="dot" id="st-dot"></span><b id="st-text">…</b></div>
+            <dl class="kv">
+              <dt>سرور</dt><dd id="st-server">—</dd>
+              <dt>کانال فعلی</dt><dd id="st-channel">—</dd>
+              <dt>نام بات</dt><dd id="st-name">—</dd>
+              <dt>شنوندگان</dt><dd id="st-listeners">—</dd>
+            </dl>
+            <div class="btn-row">
+              <button class="btn btn-ghost btn-sm" id="btn-connect">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2.5 5.4 13.4h5.4L9.9 21.5l7.9-11h-5.5l.9-8Z" fill="currentColor"/></svg>
+                <span>اتصال</span>
+              </button>
+              <button class="btn btn-ghost btn-sm" id="btn-disconnect">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2v8.2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M7.3 6.6a7.2 7.2 0 1 0 9.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+                <span>قطع اتصال</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="card listeners-card">
+            <h3 class="card-title">شنوندگان کانال</h3>
+            <ul class="list chips" id="listener-list"></ul>
+            <h3 class="card-title sub">آمار پخش</h3>
+            <dl class="stats-grid" id="stats-box"></dl>
+          </section>
+        </div>
+
+        <section class="card console-card">
+          <h3 class="card-title">لاگ و کنسول</h3>
+          <div class="console" id="console"></div>
         </section>
       </div>
-
-      <section class="card console-card">
-        <h3 class="card-title">لاگ و کنسول</h3>
-        <div class="console" id="console"></div>
-      </section>
     </div>
 
     <!-- ── تب جستجو ── -->
@@ -440,8 +442,8 @@
 </section>
 
 <script src="/nova-fx.js?v=11"></script>
-<script src="/app.js?v=11"></script>
-<script type="module" src="/nova-bg.js?v=12"></script>
+<script src="/app.js?v=12"></script>
+<script type="module" src="/nova-bg.js?v=13"></script>
 <script type="module" src="/nova-album.js?v=11"></script>
 </body>
 </html>

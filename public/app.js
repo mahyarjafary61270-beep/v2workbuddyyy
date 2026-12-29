@@ -430,7 +430,7 @@ function renderQueue() {
   $('#queue-count').textContent = fa(q.length);
   if (queueDrag && queueDrag.active) return; // keep the list stable under the user's finger
   const ul = $('#queue-list');
-  if (!q.length) { setHTML(ul, '<li class="empty">صف خالی است — از تب جستجو یا چت بات پرش کن</li>'); return; }
+  if (!q.length) { setHTML(ul, `<li class="empty queue-empty">${ICO.queue}<span>صف خالی است — از تب جستجو یا چت بات پرش کن</span></li>`); return; }
   setHTML(ul, q.map(queueRowHtml).join(''));
 }
 $('#queue-list').addEventListener('click', async (e) => {
@@ -631,12 +631,12 @@ function renderStats() {
   const bySrc = stats.bySource || {};
   const top = Object.entries(stats.byTrack || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
   setHTML($('#stats-box'), `
-    <dt>${ICO.bolt}<span>کل پخش‌ها</span></dt><dd>${fa(stats.plays || 0)}</dd>
-    <dt>${BRAND.youtube}<span>یوتیوب</span></dt><dd>${fa(bySrc.youtube || 0)}</dd>
-    <dt>${BRAND.soundcloud}<span>ساندکلاد</span></dt><dd>${fa(bySrc.soundcloud || 0)}</dd>
-    <dt>${BRAND.spotify}<span>اسپاتیفای</span></dt><dd>${fa(bySrc.spotify || 0)}</dd>
-    <dt>${ICO.radio}<span>رادیو</span></dt><dd>${fa(bySrc.radio || 0)}</dd>
-    ${top.length ? '<dt>' + ICO.heart + '<span>محبوب‌ها</span></dt><dd>' + esc(top.map(([t, n]) => t + ' ×' + fa(n)).join('، ')) + '</dd>' : ''}
+    <div class="stat">${ICO.bolt}<span>کل پخش‌ها</span><b>${fa(stats.plays || 0)}</b></div>
+    <div class="stat">${BRAND.youtube}<span>یوتیوب</span><b>${fa(bySrc.youtube || 0)}</b></div>
+    <div class="stat">${BRAND.soundcloud}<span>ساندکلاد</span><b>${fa(bySrc.soundcloud || 0)}</b></div>
+    <div class="stat">${BRAND.spotify}<span>اسپاتیفای</span><b>${fa(bySrc.spotify || 0)}</b></div>
+    <div class="stat">${ICO.radio}<span>رادیو</span><b>${fa(bySrc.radio || 0)}</b></div>
+    ${top.length ? '<div class="stat wide">' + ICO.heart + '<span>محبوب‌ها</span><b class="stat-top">' + esc(top.map(([t, n]) => t + ' ×' + fa(n)).join('، ')) + '</b></div>' : ''}
   `);
 }
 

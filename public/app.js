@@ -267,12 +267,45 @@ function coverOf(item, fallback) {
   return (item && item.cover) || fallback || '/assets/logo.png';
 }
 
+// Does this string look like a URL / signed stream link instead of a track name?
+function looksLikeUrl(v) {
+  const t = String(v == null ? '' : v).trim();
+  if (!t) return false;
+  if (/^(https?:\/\/|www\.)/i.test(t)) return true;
+  // signed CDN links (CloudFront / S3 / SoundCloud …) without the scheme
+  if (/[?&](?:Key-Pair-Id|Signature|Policy|Expires|X-Amz-[A-Za-z-]+|token|sig)=/i.test(t)) return true;
+  if (/\.(?:mp3|m4a|aac|ogg|opus|wav|flac|m3u8|mp4)(?:[?#]|$)/i.test(t)) return true;
+  return false;
+}
+// Last-resort readable name for a URL-ish title (file name without extension/query)
+function cleanTitle(v) {
+  let t = String(v == null ? '' : v).trim();
+  if (!t) return '';
+  try {
+    if (/^https?:\/\//i.test(t)) {
+      const u = new URL(t);
+      const last = u.pathname.split('/').filter(Boolean).pop() || '';
+      t = decodeURIComponent(last).replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_+]+/g, ' ');
+    }
+  } catch {}
+  return t.replace(/\s+/g, ' ').trim();
+}
+
 function renderPlayer() {
   const st = S.state;
   if (!st) return;
   const s = S.song || {};
   const cur = st.song || S.song || {};
-  const title = (cur.source === 'radio' && cur.liveTitle) ? cur.liveTitle : (s.title || s.Title || cur.title || '');
+  // The engine reports the direct stream URL as the track title (the panel hands it a
+  // resolved CDN link), so never trust a URL-looking title: prefer the panel's own
+  // metadata (state.song.title) and only fall back to the engine title when it is a
+  // real track name.
+  const liveTitle = (cur.source === 'radio' && cur.liveTitle && !looksLikeUrl(cur.liveTitle)) ? cur.liveTitle : '';
+  let title = liveTitle;
+  if (!title) {
+    const cands = [cur.title, s.title, s.Title];
+    title = cands.find((v) => v && !looksLikeUrl(v)) || cleanTitle(cands.find((v) => v) || '');
+  }
   $('#np-title').textContent = title ? title : 'چیزی در حال پخش نیست';
   $('#np-artist').textContent = cur.artist || '';
   const coverEl = $('#np-cover');

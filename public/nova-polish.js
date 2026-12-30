@@ -2,7 +2,7 @@
    Delegated on document so it also covers buttons rendered later (queue, results, radio, playlists). */
 (function () {
   'use strict';
-  const SEL = '.btn, .icobtn, .dock-btn, .sbtn, .stab, .tb-btn, .tab, .console-head, .about-close';
+  const SEL = '.btn, .icobtn, .dock-btn, .sbtn, .stab, .tb-btn, .tab, .rchip, .console-head';
   const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   document.addEventListener('pointerdown', (e) => {

@@ -464,7 +464,9 @@ function buildRoutes(ctx) {
 		res.json({ ok: true });
 	});
 	r.get('/radio/meta', async (req, res) => {
-		const ids = String(req.query.ids || '').split(',').filter(Boolean).slice(0, 16);
+		// the full default line-up (39 stations) + custom ones; the client only asks
+		// for what is currently visible, but allow the whole list in one snapshot
+		const ids = String(req.query.ids || '').split(',').filter(Boolean).slice(0, 64);
 		const radios = allRadios(store);
 		const out = {};
 		await Promise.all(ids.map(async (id) => {

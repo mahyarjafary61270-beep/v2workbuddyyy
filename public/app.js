@@ -133,6 +133,8 @@ const S = {
   radioTimer: null,
   radioSigDef: null,
   radioSigCus: null,
+  radioGroup: 'all',    // filter chip: all | fa | intl | pick
+  radioQuery: '',       // search box in the radio tab
   activePlaylist: null,
 };
 
@@ -714,6 +716,8 @@ async function loadLogs() {
 $('#tabs').addEventListener('click', (e) => {
   const b = e.target.closest('.tab');
   if (!b) return;
+  // keep the selected tab visible when the strip scrolls on narrow screens
+  if (b.scrollIntoView) b.scrollIntoView({ inline: 'center', block: 'nearest' });
   $$('.tab').forEach((t) => t.classList.toggle('active', t === b));
   $$('.tab-page').forEach((p) => { p.hidden = p.dataset.page !== b.dataset.tab; });
   if (b.dataset.tab === 'bot') loadLogs();
@@ -724,6 +728,7 @@ $('#tabs').addEventListener('click', (e) => {
     // animation (see revealRadiosOnce) — never again afterwards
     revealRadiosOnce();
   } else stopRadioMeta();
+  if (b.dataset.tab === 'likes') renderLikes();
 });
 
 /* ─────────────────────────── search ─────────────────────────── */
@@ -974,27 +979,33 @@ const pendingImgLoads = new Set();
 
 function whenImagesReady(root, timeout = 4000) {
   if (!root) return Promise.resolve();
-  const imgs = Array.from(root.querySelectorAll('img'));
+  // only real, visible artwork counts — stations without a cover keep their tile
+  const imgs = Array.from(root.querySelectorAll('img')).filter((img) => !img.hidden && img.getAttribute('src'));
   const waits = imgs.map((img) => new Promise((res) => {
     if (img.complete && img.naturalWidth) return res();
     img.addEventListener('load', res, { once: true });
     img.addEventListener('error', res, { once: true });
   }));
-  // also wait for covers that are still being preloaded (setImg) for these cards
+  // also wait for covers that are still being preloaded (setCoverImg) for these cards
   const pending = Array.from(pendingImgLoads);
   return Promise.race([Promise.all(waits.concat(pending)), sleep(timeout)]);
 }
-function setImg(img, url) {
+// Station covers never fall back to the NOVA logo: a station without artwork
+// shows its coloured initial tile, and the image only appears once it is fully
+// decoded (so there is never a blank or broken frame).
+function setCoverImg(img, url) {
   if (!img) return Promise.resolve();
-  const want = url || '/assets/logo.png';
-  if (img.dataset.want === want) return Promise.resolve();
-  img.dataset.want = want;
-  // keep the current image on screen until the new one is fully decoded (no blank flash)
+  if (!url) { img.hidden = true; return Promise.resolve(); }
+  if (img.dataset.want === url) {
+    if (img.getAttribute('src') === url) img.hidden = false;
+    return Promise.resolve();
+  }
+  img.dataset.want = url;
   const p = new Promise((resolve) => {
     const pre = new Image();
-    pre.onload = () => { if (img.dataset.want === want) img.src = want; resolve(); };
-    pre.onerror = () => { if (img.dataset.want === want) { img.onerror = null; img.src = '/assets/logo.png'; } resolve(); };
-    pre.src = want;
+    pre.onload = () => { if (img.dataset.want === url) { img.src = url; img.hidden = false; } resolve(); };
+    pre.onerror = () => { if (img.dataset.want === url) img.hidden = true; resolve(); };
+    pre.src = url;
   });
   pendingImgLoads.add(p);
   p.then(() => pendingImgLoads.delete(p));
@@ -1007,15 +1018,16 @@ function revealCardsNow(grid) {
   if (!cards.length) return;
   requestAnimationFrame(() => {
     cards.forEach((c, i) => {
-      c.style.setProperty('--i', i);
+      c.style.setProperty('--i', Math.min(i, 14));
       c.classList.add('rc-in');
     });
   });
 }
-// One-time reveal for the radio tab: wait until the station list and the first
-// metadata snapshot (covers) are in, preload every cover, then show all cards at
-// once with the stagger animation. After this the cards are never rebuilt and
-// their artwork is frozen — only live text (now-playing title) is patched.
+// One-time reveal for the radio tab: give the first metadata snapshot a short
+// head start (so as many covers as possible are already there), preload them,
+// then show the cards with the stagger animation. The loader never holds the
+// user for long: stations without a cover yet just show their coloured tile and
+// pick up artwork later. After the reveal the cards are only patched in place.
 async function revealRadiosOnce() {
   if (S.radioRevealed || S.radioRevealing) return;
   S.radioRevealing = true;
@@ -1025,15 +1037,17 @@ async function revealRadiosOnce() {
     if (!S.state) await Promise.race([stateReady, sleep(4000)]);
     // state arrives late → renderRadios() kicks the reveal again, so just bail here
     if (S.state) {
-      // first metadata snapshot: up to ~8s (ICY + iTunes lookups run in parallel)
-      await Promise.race([loadRadioMetaOnce(), sleep(8000)]);
-      // freeze the artwork of every station at whatever cover we have right now
+      // short head start only: the full snapshot for 39 stations takes a few seconds
+      // (ICY + iTunes), so cards appear with their coloured tiles and covers fill in
+      await Promise.race([loadRadioMetaOnce(), sleep(900)]);
+      // freeze the artwork of every station that has a cover right now
       const radios = (S.state && S.state.radios) || [];
       for (const r of radios) {
-        if (!(r.id in S.radioCover)) S.radioCover[r.id] = (S.radioMeta[r.id] && S.radioMeta[r.id].cover) || null;
+        const cover = S.radioMeta[r.id] && S.radioMeta[r.id].cover;
+        if (cover && !(r.id in S.radioCover)) S.radioCover[r.id] = cover;
       }
       renderRadios(); // applies frozen covers (preloads them, never swaps later)
-      await whenImagesReady(document.querySelector('.tab-page[data-page="radio"]'), 4500);
+      await whenImagesReady(document.querySelector('.tab-page[data-page="radio"]'), 900);
       // let the browser paint the loaded images before the entrance starts
       await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
       S.radioRevealed = true;
@@ -1044,29 +1058,52 @@ async function revealRadiosOnce() {
   if (loader) loader.hidden = true;
   S.radioRevealing = false;
 }
+function radioGroupLabel(r) {
+  if (r.custom) return 'شخصی';
+  return ({ fa: 'فارسی', intl: 'خارجی', pick: 'منتخب' })[r.group] || 'رادیو';
+}
+function radioMatches(r) {
+  if (!r.custom && S.radioGroup !== 'all' && r.group !== S.radioGroup) return false;
+  const q = S.radioQuery.trim().toLowerCase();
+  if (!q) return true;
+  return (r.name + ' ' + (r.desc || '') + ' ' + r.id + ' ' + radioGroupLabel(r)).toLowerCase().includes(q);
+}
+function visibleRadioIds() {
+  const radios = (S.state && S.state.radios) || [];
+  return radios.filter(radioMatches).map((r) => r.id);
+}
+function radioInitial(r) {
+  const s = String(r.name || '?').trim();
+  return s ? s[0].toUpperCase() : '?';
+}
 function radioCard(r) {
+  const hue = Number.isFinite(+r.hue) ? +r.hue : 152;
   return `
-  <div class="radio-card" data-radio="${esc(r.id)}">
-    <div class="rc-glow"></div>
+  <article class="radio-card" data-radio="${esc(r.id)}" style="--h:${hue}" tabindex="0" role="button" aria-label="پخش رادیو ${esc(r.name)}">
+    <span class="rc-aura" aria-hidden="true"></span>
     ${r.custom ? `<button class="btn btn-ghost btn-xs ico-btn danger rc-del" data-rdel="${esc(r.id)}" title="حذف رادیو" aria-label="حذف رادیو">${ICO.x}</button>` : ''}
-    <div class="rc-head">
-      <div class="rc-art"><img class="rc-cover" src="/assets/logo.png" alt="" onerror="this.onerror=null;this.src='/assets/logo.png'"></div>
+    <div class="rc-main">
+      <div class="rc-art">
+        <span class="rc-art-fb" aria-hidden="true">${esc(radioInitial(r))}</span>
+        <img class="rc-cover" alt="" hidden onerror="this.onerror=null;this.hidden=true">
+        <span class="rc-art-play" aria-hidden="true">${ICO.play}</span>
+      </div>
       <div class="rc-titles">
         <div class="rc-name">${esc(r.name)}</div>
-        <div class="rc-desc">${esc(r.desc || 'رادیو')}</div>
+        <div class="rc-desc">${esc(r.desc || 'استریم زنده')}</div>
+        <div class="rc-tags"><span class="rc-group">${esc(radioGroupLabel(r))}</span><span class="rc-listeners"></span></div>
       </div>
-      <div class="rc-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="rc-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     </div>
     <div class="rc-now">
-      <img class="rc-now-cover" src="/assets/logo.png" alt="" hidden onerror="this.onerror=null;this.src='/assets/logo.png'">
-      <div class="grow rc-now-title" hidden></div>
-      <span class="hint rc-now-hint">برای پخش کلیک کن</span>
-    </div>
-    <div class="rc-foot">
       <span class="rc-live"></span>
-      <span class="hint rc-listeners"></span>
+      <div class="rc-now-body">
+        <img class="rc-now-cover" alt="" hidden onerror="this.onerror=null;this.hidden=true">
+        <span class="rc-now-title" hidden></span>
+        <span class="hint rc-now-hint">استریم زنده</span>
+      </div>
     </div>
-  </div>`;
+  </article>`;
 }
 function patchRadioCard(r) {
   const card = document.querySelector('.radio-card[data-radio="' + String(r.id).replace(/"/g, '\\"') + '"]');
@@ -1076,12 +1113,12 @@ function patchRadioCard(r) {
   const playing = !!cur && cur.source === 'radio' && cur.id === 'radio:' + r.id;
   card.classList.toggle('playing', playing);
 
-  // artwork is frozen at reveal time (see revealRadiosOnce): before the reveal we
-  // keep adopting the best cover we have, after it the image never changes again.
-  // A station added after the reveal has no entry yet, so it still gets its cover.
+  // artwork is frozen once a station has shown a real cover (see revealRadiosOnce);
+  // stations that still have none keep their coloured tile and adopt the first
+  // cover that arrives later — the image is only revealed after it has decoded.
   if (meta.cover && !(r.id in S.radioCover)) S.radioCover[r.id] = meta.cover;
-  const art = S.radioCover[r.id] || '/assets/logo.png';
-  setImg(card.querySelector('.rc-cover'), art);
+  const art = S.radioCover[r.id] || '';
+  setCoverImg(card.querySelector('.rc-cover'), art);
 
   const nowImg = card.querySelector('.rc-now-cover');
   const nowTitle = card.querySelector('.rc-now-title');
@@ -1089,13 +1126,14 @@ function patchRadioCard(r) {
   const hasTitle = !!meta.title;
   if (hasTitle) {
     if (nowTitle && nowTitle.textContent !== meta.title) nowTitle.textContent = meta.title;
-    setImg(nowImg, art);
-  } else if (nowTitle && nowTitle.textContent) {
-    nowTitle.textContent = '';
+    setCoverImg(nowImg, art);
+  } else {
+    if (nowTitle && nowTitle.textContent) nowTitle.textContent = '';
+    if (nowImg) nowImg.hidden = true;
   }
   if (nowTitle) nowTitle.hidden = !hasTitle;
-  if (nowImg) nowImg.hidden = !hasTitle;
   if (nowHint) nowHint.hidden = hasTitle;
+  card.classList.toggle('has-title', hasTitle);
 
   const live = card.querySelector('.rc-live');
   const liveText = hasTitle ? 'زنده' : '';
@@ -1104,39 +1142,51 @@ function patchRadioCard(r) {
   const listeners = playing && S.state.listeners ? S.state.listeners.length : null;
   const hintHtml = listeners != null
     ? ICO.headphones + '<span>' + fa(listeners) + ' شنونده</span>'
-    : (r.custom ? '' : 'رسمی');
+    : '';
   const lis = card.querySelector('.rc-listeners');
   if (lis) setHTML(lis, hintHtml);
 }
-function buildRadioGrid(grid, list, emptyText) {
+function buildRadioGrid(grid, list, kind) {
   if (!grid) return;
   if (!list.length) {
-    const title = emptyText ? 'هنوز رادیوی شخصی نداری' : 'رادیویی موجود نیست';
-    const sub = emptyText ? 'نام و لینک استریم را پایین وارد کن و «افزودن» را بزن.' : '';
-    setHTML(grid, `<p class="empty empty-lg" style="grid-column:1/-1"><span class="empty-ico">${ICO.radio}</span><b>${title}</b>${sub ? `<span class="empty-sub">${sub}</span>` : ''}</p>`);
+    let title, sub;
+    if (kind === 'custom') {
+      title = S.radioQuery.trim() ? 'رادیوی شخصی با این نام نداری' : 'هنوز رادیوی شخصی نداری';
+      sub = 'نام و لینک استریم را پایین وارد کن و «افزودن» را بزن.';
+    } else {
+      title = 'ایستگاهی پیدا نشد';
+      sub = 'عبارت دیگری را جستجو کن یا دسته‌بندی را روی «همه» بگذار.';
+    }
+    setHTML(grid, `<div class="empty empty-lg radio-empty" style="grid-column:1/-1"><span class="empty-ico">${ICO.radio}</span><b>${title}</b><span class="empty-sub">${sub}</span></div>`);
     return;
   }
   setHTML(grid, list.map((r) => radioCard(r)).join(''));
   for (const r of list) patchRadioCard(r);
-  // a station added after the one-time reveal (or a re-render on the open tab)
-  // should be visible immediately instead of waiting for another reveal
+  // a station added after the one-time reveal, or a filter/search change,
+  // should animate in immediately instead of waiting for another reveal
   if (S.radioRevealed) revealCardsNow(grid);
 }
 function renderRadios() {
   const st = S.state;
   if (!st) return;
   const radios = st.radios || [];
-  const def = radios.filter((r) => !r.custom);
-  const cus = radios.filter((r) => r.custom);
-  const defSig = radiosSignature(def);
-  const cusSig = radiosSignature(cus);
+  const allDef = radios.filter((r) => !r.custom);
+  const def = allDef.filter(radioMatches);
+  const cus = radios.filter((r) => r.custom && radioMatches(r));
+  const cnt = $('#radio-count');
+  if (cnt) cnt.textContent = fa(allDef.length);
+  const ccnt = $('#radio-custom-count');
+  if (ccnt) ccnt.textContent = fa(radios.length - allDef.length);
+  const filterKey = S.radioGroup + '\u0001' + S.radioQuery;
+  const defSig = filterKey + '\u0001' + radiosSignature(def);
+  const cusSig = filterKey + '\u0001' + radiosSignature(cus);
   if (defSig !== S.radioSigDef) {
     S.radioSigDef = defSig;
-    buildRadioGrid($('#radio-grid'), def, '');
+    buildRadioGrid($('#radio-grid'), def, 'default');
   }
   if (cusSig !== S.radioSigCus) {
     S.radioSigCus = cusSig;
-    buildRadioGrid($('#radio-custom-grid'), cus, 'هنوز رادیوی شخصی اضافه نکردی.');
+    buildRadioGrid($('#radio-custom-grid'), cus, 'custom');
   }
   for (const r of radios) patchRadioCard(r);
   // radio tab open but the one-time reveal has not run yet (e.g. the state
@@ -1145,6 +1195,15 @@ function renderRadios() {
 }
 $('#radio-grid').addEventListener('click', radioClick);
 $('#radio-custom-grid').addEventListener('click', radioClick);
+$('#radio-grid').addEventListener('keydown', radioKey);
+$('#radio-custom-grid').addEventListener('keydown', radioKey);
+function radioKey(e) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const card = e.target.closest('.radio-card');
+  if (!card || e.target.closest('[data-rdel]')) return;
+  e.preventDefault();
+  card.click();
+}
 async function radioClick(e) {
   const del = e.target.closest('[data-rdel]');
   if (del) {
@@ -1163,12 +1222,16 @@ async function radioClick(e) {
 let radioMetaKey = '';
 let radioMetaReady = null;
 let radioMetaInflight = null;
+let radioMetaDebounce = null;
 function fetchRadioMeta() {
   if (radioMetaInflight) return radioMetaInflight; // share one request between prefetch + tab open + poll
   radioMetaInflight = (async () => {
     const st = S.state;
     if (!st) return false;
-    const ids = (st.radios || []).map((r) => r.id).join(',');
+    // only ask for the stations currently on screen (39 on «همه», fewer when
+    // filtered) — keeps the poll light while still filling every visible card
+    const ids = visibleRadioIds().join(',');
+    if (!ids) return true;
     try {
       const j = await api('/radio/meta?ids=' + ids);
       const meta = j.meta || {};
@@ -1185,6 +1248,25 @@ function fetchRadioMeta() {
   radioMetaInflight.then(() => { radioMetaInflight = null; });
   return radioMetaInflight;
 }
+// filter/search changed → the visible station set changed, so pull a fresh snapshot
+function refreshRadioMetaSoon() {
+  radioMetaKey = '';
+  clearTimeout(radioMetaDebounce);
+  radioMetaDebounce = setTimeout(() => { if (isRadioVisible()) fetchRadioMeta(); }, 220);
+}
+$('#radio-search').addEventListener('input', (e) => {
+  S.radioQuery = e.target.value || '';
+  renderRadios();
+  refreshRadioMetaSoon();
+});
+$('#radio-chips').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rgroup]');
+  if (!b) return;
+  S.radioGroup = b.dataset.rgroup;
+  $$('#radio-chips .rchip').forEach((c) => c.classList.toggle('active', c === b));
+  renderRadios();
+  refreshRadioMetaSoon();
+});
 // Resolves once the first metadata snapshot has been applied. The radio tab waits
 // on this so the entrance animation plays with real artwork already in place.
 function loadRadioMetaOnce() {
@@ -1208,7 +1290,7 @@ function prefetchRadioMeta() {
 function startRadioMeta() {
   stopRadioMeta();
   fetchRadioMeta();
-  S.radioTimer = setInterval(fetchRadioMeta, 12000);
+  S.radioTimer = setInterval(fetchRadioMeta, 20000);
 }
 function stopRadioMeta() { if (S.radioTimer) { clearInterval(S.radioTimer); S.radioTimer = null; } }
 $('#radio-add').addEventListener('click', () => withPending($('#radio-add'), async () => {
@@ -1220,6 +1302,7 @@ $('#radio-add').addEventListener('click', () => withPending($('#radio-add'), asy
     $('#radio-name').value = ''; $('#radio-url').value = '';
     toast('رادیو اضافه شد');
     refreshState(true);
+    refreshRadioMetaSoon();
   } catch (err) { toastErr(err); }
 }));
 
@@ -1423,14 +1506,20 @@ $('#pl-sp-link').addEventListener('keydown', (e) => {
   });
 });
 
-/* ── likes ── */
+/* ── likes (their own tab, no longer mixed into the playlist library) ── */
 function renderLikes() {
   const likes = (S.state && S.state.likes) || [];
+  const cnt = $('#likes-count');
+  if (cnt) cnt.textContent = fa(likes.length);
+  const all = $('#likes-play-all');
+  if (all) all.disabled = !likes.length;
   const ul = $('#like-list');
+  if (!ul) return;
   setHTML(ul, likes.length
-    ? likes.map((it) => `
+    ? likes.map((it, i) => `
       <li>
-        <img src="${esc(coverOf(it))}" onerror="this.src='/assets/logo.png'">
+        <span class="idx">${fa(i + 1)}</span>
+        <img src="${esc(coverOf(it))}" onerror="this.src='/assets/logo.png'" alt="">
         <div class="grow"><div class="t">${esc(it.title)}</div>${it.artist ? `<div class="sub">${esc(it.artist)}</div>` : ''}</div>
         <div class="acts">
           <button class="btn btn-ghost btn-xs ico-btn" data-lkplay="${esc(it.id)}" title="پخش" aria-label="پخش">${ICO.play}</button>
@@ -1452,6 +1541,23 @@ $('#like-list').addEventListener('click', async (e) => {
     refreshState(true);
   } catch (err) { toastErr(err); }
 });
+$('#likes-play-all').addEventListener('click', () => withPending($('#likes-play-all'), async () => {
+  const likes = (S.state && S.state.likes) || [];
+  if (!likes.length) return toast('هنوز چیزی لایک نکردی');
+  try {
+    toast('در حال آماده‌سازی لایک‌ها…');
+    await botPlayOrResolve(likes[0]);
+    for (const it of likes.slice(1)) {
+      if (it.url) { await api('/queue', { method: 'POST', body: it }); continue; }
+      try {
+        const j = await api('/spotify', { method: 'POST', body: { link: it.id } });
+        if (j && j.items && j.items[0]) await api('/queue', { method: 'POST', body: j.items[0] });
+      } catch {}
+    }
+    toast(likes.length > 1 ? 'لایک‌ها در حال پخش و در صف هستند' : 'در حال پخش…');
+    refreshState(true);
+  } catch (err) { toastErr(err); }
+}));
 
 /* ─────────────────────────── settings ─────────────────────────── */
 function fillSettings() {
@@ -1501,36 +1607,6 @@ $('#set-save-perm').addEventListener('click', () => withPending($('#set-save-per
 $('#tabs').addEventListener('click', (e) => {
   if (e.target.closest('[data-tab="settings"]')) fillSettings();
 });
-
-/* ─────────────────────────── about modal ─────────────────────────── */
-(function initAbout() {
-  const modal = $('#about-modal');
-  const btn = $('#about-btn');
-  if (!modal || !btn) return;
-  let closing = false;
-  const open = () => {
-    if (closing) return;
-    modal.classList.remove('closing');
-    modal.hidden = false;
-    document.body.classList.add('modal-open');
-    const c = modal.querySelector('.about-close');
-    if (c) c.focus({ preventScroll: true });
-  };
-  const close = () => {
-    if (modal.hidden || closing) return;
-    closing = true;
-    modal.classList.add('closing');
-    setTimeout(() => {
-      modal.hidden = true;
-      modal.classList.remove('closing');
-      document.body.classList.remove('modal-open');
-      closing = false;
-    }, 200);
-  };
-  btn.addEventListener('click', open);
-  modal.addEventListener('click', (e) => { if (e.target.closest('[data-about-close]')) close(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
-})();
 
 /* ─────────────────────────── console section (collapsible) ─────────────────────────── */
 (function initConsole() {

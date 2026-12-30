@@ -4,6 +4,9 @@ data/
 *.log
 .env
 
+# یادداشت‌های خصوصی ابزارهای AI — به ریپو نمی‌روند
+.workbuddy-ai/
+
 # TS3AudioBot runtime files
 ts3audiobot.db
 bots/

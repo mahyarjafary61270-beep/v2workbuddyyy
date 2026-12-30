@@ -145,15 +145,59 @@ function init() {
   const rig = new THREE.Group();
   scene.add(rig);
 
-  // album sleeve
+  // album sleeve — soft rounded corners for a classier, less boxy look
   const sideMat = new THREE.MeshStandardMaterial({ color: 0x101413, metalness: 0.7, roughness: 0.36 });
   const coverMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const sleeveGeo = new THREE.BoxGeometry(2.04, 2.04, 0.1);
-  const sleeve = new THREE.Mesh(sleeveGeo, [sideMat, sideMat, sideMat, sideMat, coverMat, sideMat]);
+  const SLEEVE_W = 2.04, SLEEVE_H = 2.04, SLEEVE_D = 0.1, SLEEVE_R = 0.12;
+  function roundedRectShape(w, h, r) {
+    const s = new THREE.Shape();
+    const x = -w / 2, y = -h / 2;
+    s.moveTo(x + r, y);
+    s.lineTo(x + w - r, y);
+    s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0, false);
+    s.lineTo(x + w, y + h - r);
+    s.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2, false);
+    s.lineTo(x + r, y + h);
+    s.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false);
+    s.lineTo(x, y + r);
+    s.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5, false);
+    return s;
+  }
+  const sleeveGeo = new THREE.ExtrudeGeometry(roundedRectShape(SLEEVE_W, SLEEVE_H, SLEEVE_R), {
+    depth: SLEEVE_D, bevelEnabled: false, curveSegments: 10,
+  });
+  sleeveGeo.translate(0, 0, -SLEEVE_D / 2);
+  // ExtrudeGeometry emits cap UVs in shape units → normalise them to 0..1 so the cover maps edge to edge
+  {
+    const pos = sleeveGeo.attributes.position;
+    const uv = sleeveGeo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      uv.setXY(i, pos.getX(i) / SLEEVE_W + 0.5, pos.getY(i) / SLEEVE_H + 0.5);
+    }
+    uv.needsUpdate = true;
+  }
+  const sleeve = new THREE.Mesh(sleeveGeo, [coverMat, sideMat]);
   sleeve.position.set(0.62, 0, 0.1);
   rig.add(sleeve);
   const edgeMat = new THREE.LineBasicMaterial({ color: glowColor.clone(), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
-  sleeve.add(new THREE.LineSegments(new THREE.EdgesGeometry(sleeveGeo), edgeMat));
+  // glowing rim that follows the rounded outline (front + back)
+  const rimPts = [];
+  {
+    const hw = SLEEVE_W / 2 - SLEEVE_R, hh = SLEEVE_H / 2 - SLEEVE_R, seg = 8;
+    const corners = [[hw, hh, 0], [-hw, hh, Math.PI / 2], [-hw, -hh, Math.PI], [hw, -hh, Math.PI * 1.5]];
+    for (const [cx, cy, a0] of corners) {
+      for (let i = 0; i <= seg; i++) {
+        const a = a0 + (i / seg) * (Math.PI / 2);
+        rimPts.push(new THREE.Vector3(cx + Math.cos(a) * SLEEVE_R, cy + Math.sin(a) * SLEEVE_R, 0));
+      }
+    }
+  }
+  const rimGeo = new THREE.BufferGeometry().setFromPoints(rimPts);
+  const rimFront = new THREE.LineLoop(rimGeo, edgeMat);
+  rimFront.position.z = SLEEVE_D / 2 + 0.002;
+  const rimBack = new THREE.LineLoop(rimGeo, edgeMat);
+  rimBack.position.z = -SLEEVE_D / 2 - 0.002;
+  sleeve.add(rimFront, rimBack);
 
   // vinyl record
   const grooveTex = makeGrooveTexture();

@@ -17,6 +17,11 @@ function init() {
   const BASE_ACCENT = '#2ee56b';
   const accent = new THREE.Color(BASE_ACCENT);
   const targetAccent = new THREE.Color(BASE_ACCENT);
+  // colour of the halo behind the sleeve: taken from the artwork itself (set by
+  // NovaFX). When no cover colour is known (idle logo) it follows the brand accent.
+  const glowColor = new THREE.Color('#dfe8e4');
+  const targetGlow = new THREE.Color('#dfe8e4');
+  let glowOwn = false;
 
   renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -29,14 +34,14 @@ function init() {
   camera.lookAt(0, 0, 0);
 
   /* ── lights ── */
-  scene.add(new THREE.AmbientLight(0x9fc9b2, 1.05));
+  scene.add(new THREE.AmbientLight(0xb9c6c0, 1.05));
   const keyLight = new THREE.DirectionalLight(0xffffff, 2.9);
   keyLight.position.set(3.2, 4.2, 6);
   scene.add(keyLight);
-  const accentLight = new THREE.PointLight(accent.clone(), 70, 30, 2);
+  const accentLight = new THREE.PointLight(glowColor.clone(), 70, 30, 2);
   accentLight.position.set(-3.4, -1.4, 3.6);
   scene.add(accentLight);
-  const rimLight = new THREE.PointLight(0xd9ffee, 26, 30, 2);
+  const rimLight = new THREE.PointLight(0xe9f1ed, 26, 30, 2);
   rimLight.position.set(3.2, -2.4, 3.2);
   scene.add(rimLight);
 
@@ -52,7 +57,7 @@ function init() {
       g.arc(512, 512, r, 0, Math.PI * 2);
       const bright = Math.random() < 0.48;
       g.strokeStyle = bright
-        ? 'rgba(190,255,220,' + (0.03 + Math.random() * 0.1).toFixed(3) + ')'
+        ? 'rgba(255,255,255,' + (0.03 + Math.random() * 0.1).toFixed(3) + ')'
         : 'rgba(0,0,0,' + (0.14 + Math.random() * 0.26).toFixed(3) + ')';
       g.lineWidth = 1 + Math.random() * 0.9;
       g.stroke();
@@ -128,7 +133,7 @@ function init() {
 
   /* ── halo sprite ── */
   const glowMat = new THREE.SpriteMaterial({
-    map: makeGlowTexture(), color: accent.clone(), transparent: true, opacity: 0.42,
+    map: makeGlowTexture(), color: glowColor.clone(), transparent: true, opacity: 0.42,
     blending: THREE.AdditiveBlending, depthWrite: false,
   });
   const glow = new THREE.Sprite(glowMat);
@@ -141,13 +146,13 @@ function init() {
   scene.add(rig);
 
   // album sleeve
-  const sideMat = new THREE.MeshStandardMaterial({ color: 0x0c1512, metalness: 0.7, roughness: 0.36 });
+  const sideMat = new THREE.MeshStandardMaterial({ color: 0x101413, metalness: 0.7, roughness: 0.36 });
   const coverMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const sleeveGeo = new THREE.BoxGeometry(2.04, 2.04, 0.1);
   const sleeve = new THREE.Mesh(sleeveGeo, [sideMat, sideMat, sideMat, sideMat, coverMat, sideMat]);
   sleeve.position.set(0.62, 0, 0.1);
   rig.add(sleeve);
-  const edgeMat = new THREE.LineBasicMaterial({ color: accent.clone(), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+  const edgeMat = new THREE.LineBasicMaterial({ color: glowColor.clone(), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
   sleeve.add(new THREE.LineSegments(new THREE.EdgesGeometry(sleeveGeo), edgeMat));
 
   // vinyl record
@@ -293,11 +298,13 @@ function init() {
     rig.rotation.y = -0.06 + px * 0.3;
     rig.position.y = Math.sin(t * 0.9) * 0.055;
 
-    // accent easing
+    // accent easing — the halo/light/edge follow the artwork colour when known
     accent.lerp(targetAccent, Math.min(1, dt * 2));
-    accentLight.color.copy(accent);
-    glowMat.color.copy(accent);
-    edgeMat.color.copy(accent);
+    const wantGlow = glowOwn ? targetGlow : targetAccent;
+    glowColor.lerp(wantGlow, Math.min(1, dt * 2));
+    accentLight.color.copy(glowColor);
+    glowMat.color.copy(glowColor);
+    edgeMat.color.copy(glowColor);
     glowMat.opacity = 0.36 + (playing ? 0.1 + Math.sin(t * 2.7) * 0.05 : 0);
 
     renderer.render(scene, camera);
@@ -318,11 +325,23 @@ function init() {
     setAccent(hex) {
       try { targetAccent.set(hex || BASE_ACCENT); } catch { targetAccent.set(BASE_ACCENT); }
     },
+    // cover-derived glow colour (null → follow the brand accent again)
+    setCoverColor(hex) {
+      if (hex) {
+        try { targetGlow.set(hex); glowOwn = true; } catch {}
+      } else {
+        glowOwn = false;
+      }
+    },
   };
 
-  // sync with accent discovered before this module booted
+  // sync with accent / cover colour discovered before this module booted
   const curAccent = window.NovaFX && window.NovaFX.current && window.NovaFX.current.accent;
   if (curAccent) {
     try { accent.set(curAccent); targetAccent.set(curAccent); } catch {}
+  }
+  const curGlow = window.NovaFX && window.NovaFX.current && window.NovaFX.current.coverGlow;
+  if (curGlow) {
+    try { targetGlow.set(curGlow); glowColor.set(curGlow); glowOwn = true; } catch {}
   }
 }

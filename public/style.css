@@ -503,11 +503,11 @@ main.main { width: var(--shell-w); margin: 0 auto; padding: 16px 0 0; flex: 1 0 
 .album-stage { position: relative; flex: none; width: 236px; height: 236px; }
 .album-glow {
   position: absolute; inset: -22%; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 28%, transparent), transparent 68%);
-  filter: blur(30px); opacity: .26; transition: background .9s ease, opacity .6s ease;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--cover-accent, var(--accent)) 36%, transparent), transparent 68%);
+  filter: blur(30px); opacity: .32; transition: background .9s ease, opacity .6s ease;
 }
 /* the halo only breathes while music is actually playing */
-body.is-playing .album-glow { animation: breathe 4.6s ease-in-out infinite; opacity: .36; }
+body.is-playing .album-glow { animation: breathe 4.6s ease-in-out infinite; opacity: .42; }
 .album-stage::before {
   content: ''; position: absolute; inset: -1px; border-radius: 27px; pointer-events: none; z-index: 3;
   border: 1px solid rgba(255, 255, 255, .14);

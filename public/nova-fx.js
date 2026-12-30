@@ -13,6 +13,7 @@
     artist: null,
     playing: false,
     accent: DEFAULT_ACCENT,
+    coverGlow: null,
     paused: true,
   };
 
@@ -28,6 +29,33 @@
 
   /* ── dynamic accent from album artwork ── */
   const accentCache = {};
+  // RGB (0..1) → hex, with a gentle saturation/lightness lift so the colour reads
+  // as a glow instead of a muddy dark average.
+  function hslHex(h, s, l) {
+    const k = (n) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    const to = (x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0');
+    return '#' + to(f(0)) + to(f(8)) + to(f(4));
+  }
+  // The glow behind the sleeve belongs to the artwork: no brand-green blending.
+  // Colourful covers keep their own hue (boosted a little); monochrome covers
+  // (black & white photos) get a soft silver-white glow instead of green.
+  function coverGlowColor(r, g, b) {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    const l = (mx + mn) / 2;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1) || 1);
+    let h = 0;
+    if (d) {
+      if (mx === r) h = ((g - b) / d) % 6;
+      else if (mx === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+      if (h < 0) h += 360;
+    }
+    if (s < 0.12) return hslHex(h, 0.05, 0.82);
+    return hslHex(h, Math.min(0.9, Math.max(0.52, s * 1.2 + 0.16)), 0.6);
+  }
   function analyzeCover(url) {
     return new Promise((resolve) => {
       if (!url) return resolve(null);
@@ -53,7 +81,10 @@
           let R = r / w, G = g / w, B = b / w;
           const m = Math.max(R, G, B) || 1;
           R /= m; G /= m; B /= m;
-          // keep the neon-green brand identity: artwork only nudges the hue (≈28% cover / 72% brand green)
+          // glow behind the cover = the cover's own colour (no green blending)
+          const glow = coverGlowColor(R, G, B);
+          // keep the neon-green brand identity for the rest of the UI: artwork only
+          // nudges the hue (≈28% cover / 72% brand green)
           R = R * 0.28 + 0.18 * 0.72;
           G = G * 0.28 + 0.9 * 0.72;
           B = B * 0.28 + 0.42 * 0.72;
@@ -61,8 +92,9 @@
           R /= m2; G /= m2; B /= m2;
           const to = (x) => Math.round(Math.min(1, Math.pow(Math.max(0, x), 0.8)) * 255);
           const hex = '#' + [to(R), to(G), to(B)].map((v) => v.toString(16).padStart(2, '0')).join('');
-          accentCache[url] = hex;
-          resolve(hex);
+          const res = { accent: hex, glow };
+          accentCache[url] = res;
+          resolve(res);
         } catch {
           resolve(null);
         }
@@ -70,6 +102,16 @@
       img.onerror = () => resolve(null);
       img.src = url;
     });
+  }
+
+  // cover-derived colour for the glow behind the sleeve (null → brand accent, e.g. the logo)
+  function applyCoverColor(hex) {
+    if (hex === state.coverGlow) return;
+    state.coverGlow = hex;
+    if (hex) document.documentElement.style.setProperty('--cover-accent', hex);
+    else document.documentElement.style.removeProperty('--cover-accent');
+    if (window.NovaAlbum && window.NovaAlbum.setCoverColor) window.NovaAlbum.setCoverColor(hex || null);
+    emit('nova:covercolor', hex || null);
   }
 
   function applyAccent(hex) {
@@ -119,10 +161,14 @@
       emit('nova:cover', { url: cover, title, artist: d.artist || '' });
       if (/assets\/logo\.png$/.test(cover)) {
         applyAccent(DEFAULT_ACCENT);
+        applyCoverColor(null);
       } else {
         const want = cover;
-        analyzeCover(cover).then((hex) => {
-          if (hex && state.url === want) applyAccent(hex);
+        analyzeCover(cover).then((res) => {
+          if (res && state.url === want) {
+            applyAccent(res.accent);
+            applyCoverColor(res.glow);
+          }
         });
       }
     }

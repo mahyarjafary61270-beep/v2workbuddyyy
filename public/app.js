@@ -1602,6 +1602,20 @@ $('#set-save-perm').addEventListener('click', () => withPending($('#set-save-per
     refreshState(true);
   } catch (err) { toastErr(err); }
 }));
+$('#set-save-pass').addEventListener('click', () => withPending($('#set-save-pass'), async () => {
+  const cur = $('#set-pass-cur').value;
+  const next = $('#set-pass-new').value;
+  if (next.length < 6) { toast('رمز جدید باید حداقل ۶ کاراکتر باشد'); return; }
+  if (next !== $('#set-pass-new2').value) { toast('تکرار رمز با رمز جدید یکی نیست'); return; }
+  try {
+    await api('/password', { method: 'POST', body: { current: cur, next } });
+    $('#set-pass-cur').value = $('#set-pass-new').value = $('#set-pass-new2').value = '';
+    toast('رمز پنل عوض شد — دستگاه‌های دیگری بیرون رفتند');
+  } catch (err) {
+    const msg = { bad_password: 'رمز فعلی اشتباه است', same_password: 'رمز جدید باید با رمز فعلی فرق کند', short_password: 'رمز جدید باید حداقل ۶ کاراکتر باشد' }[err.message];
+    toast(msg || ('خطا: ' + err.message));
+  }
+}));
 
 /* refresh settings tab when opened */
 $('#tabs').addEventListener('click', (e) => {

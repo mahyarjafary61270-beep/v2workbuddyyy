@@ -18,7 +18,7 @@ const media = require('./media');
 // ── bootstrap ──────────────────────────────────────────────────────
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const store = new Store(DATA_DIR);
-const sessions = new Sessions(store.getSecret());
+const sessions = new Sessions(store.getSecret(), () => store.get('sessionVersion') || 0);
 
 const sseClients = new Set();
 function broadcast(event) {

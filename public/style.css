@@ -446,9 +446,9 @@ main.main { width: var(--shell-w); margin: 0 auto; padding: 16px 0 0; flex: 1 0 
 .queue-card .list { flex: 1 1 0; min-height: 0; max-height: none; }
 .queue-card .list > .empty.queue-empty { flex: 1 1 auto; }
 .settings-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; }
+.settings-grid > .card { grid-column: span 12; }
 .settings-grid > .card:nth-child(1) { grid-column: span 7; }
 .settings-grid > .card:nth-child(2) { grid-column: span 5; }
-.settings-grid > .card:nth-child(3) { grid-column: span 12; }
 .settings-grid > .card:nth-child(3) .cmds { max-width: 100%; }
 
 /* page / card entrance choreography */

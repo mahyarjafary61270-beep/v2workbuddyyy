@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="/style.css?v=28">
+<link rel="stylesheet" href="/style.css?v=29">
 <script type="importmap">
 { "imports": { "three": "/vendor/three/build/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
 </script>
@@ -71,7 +71,7 @@
       <input class="input" id="wiz-pass" type="password" autocomplete="new-password">
       <label class="label">تکرار رمز</label>
       <input class="input" id="wiz-pass2" type="password" autocomplete="new-password">
-      <p class="hint">حداقل ۶ کاراکتر. این رمز بعداً از بخش تنظیمات قابل تغییر نیست — برای تغییر با مهیار هماهنگ کن یا متغیر NOVA_SETUP_CODE را ریست کن.</p>
+          <p class="hint">حداقل ۶ کاراکتر. همین رمز برای ورود به پنل است و بعداً از تب «تنظیمات» قابل تغییر است.</p>
     </div>
     <div class="wizard-page" data-p="4" hidden>
       <h2>کد فعال‌سازی</h2>
@@ -423,6 +423,17 @@
           <code class="cmds">!play لینک • !sc متن • !radio • !come • !uid • !song • !queue • !pause • !stop • !next • !previous • !seek • !volume • !random • !repeat • !help</code>
           <p class="hint">قطع اتصال فقط با ادمین: <code>!disconnect</code></p>
         </section>
+        <section class="card">
+          <h3 class="card-title">رمز پنل</h3>
+          <label class="label">رمز فعلی</label>
+          <input class="input" id="set-pass-cur" type="password" autocomplete="current-password">
+          <div class="row2">
+            <div><label class="label">رمز جدید (حداقل ۶ کاراکتر)</label><input class="input" id="set-pass-new" type="password" autocomplete="new-password"></div>
+            <div><label class="label">تکرار رمز جدید</label><input class="input" id="set-pass-new2" type="password" autocomplete="new-password"></div>
+          </div>
+          <button class="btn btn-primary" id="set-save-pass">تغییر رمز</button>
+          <p class="hint">بعد از تغییر، این مرورگر لاگین می‌ماند ولی هر دستگاه دیگری که با رمز قبلی وارد شده بود، بیرون می‌رود.</p>
+        </section>
       </div>
     </div>
 
@@ -559,7 +570,7 @@
 <script src="/nova-fx.js?v=16"></script>
 <script src="/nova-cursor.js?v=3"></script>
 <script src="/nova-polish.js?v=2"></script>
-<script src="/app.js?v=20"></script>
+<script src="/app.js?v=21"></script>
 <script type="module" src="/nova-background.js?v=2"></script>
 <script type="module" src="/nova-album.js?v=13"></script>
 </body>

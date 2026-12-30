@@ -8,6 +8,7 @@ const DEFAULTS = {
 	setupDone: false,
 	panelPasswordHash: null,
 	panelPasswordSalt: null,
+	sessionVersion: 0, // bumped on password change → old cookies stop working
 	ts3: {
 		host: '',
 		port: '9987',

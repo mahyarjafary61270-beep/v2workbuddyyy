@@ -3,7 +3,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const path = require('path');
-const { verifyPassword } = require('./auth');
+const { hashPassword, verifyPassword } = require('./auth');
 const media = require('./media');
 const { DEFAULT_RADIOS, allRadios } = require('./radio');
 
@@ -87,7 +87,6 @@ function buildRoutes(ctx) {
 		if (!b.host || !b.panelPassword || String(b.panelPassword).length < 6) {
 			return res.status(400).json({ error: 'invalid_fields' });
 		}
-		const { hashPassword } = require('./auth');
 		const { salt, hash } = hashPassword(b.panelPassword);
 		store.set('panelPasswordHash', hash);
 		store.set('panelPasswordSalt', salt);
@@ -133,6 +132,28 @@ function buildRoutes(ctx) {
 	// ── everything below needs login + finished setup ──────────────
 	r.use(needAuth);
 	r.use(needSetup);
+
+	// ── change the panel password ──────────────────────────────────
+	r.post('/password', (req, res) => {
+		const b = req.body || {};
+		const current = String(b.current || '');
+		const next = String(b.next || '');
+		if (!verifyPassword(current, store.get('panelPasswordSalt'), store.get('panelPasswordHash'))) {
+			return res.status(403).json({ error: 'bad_password' });
+		}
+		if (next.length < 6) return res.status(400).json({ error: 'short_password' });
+		if (next === current) return res.status(400).json({ error: 'same_password' });
+		const { salt, hash } = hashPassword(next);
+		// one write: the new hash and the session bump must land together
+		store.data.panelPasswordHash = hash;
+		store.data.panelPasswordSalt = salt;
+		store.data.sessionVersion = (store.data.sessionVersion || 0) + 1;
+		store.save();
+		log('panel password changed — other sessions logged out');
+		// the browser that changed it stays logged in; everyone else is not
+		res.setHeader('Set-Cookie', 'nova_session=' + encodeURIComponent(sessions.create()) + '; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000');
+		res.json({ ok: true });
+	});
 
 	r.get('/state', (req, res) => {
 		res.json({

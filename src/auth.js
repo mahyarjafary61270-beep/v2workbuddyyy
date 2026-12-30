@@ -17,8 +17,12 @@ function verifyPassword(password, salt, expectedHash) {
 }
 
 class Sessions {
-	constructor(secret) {
+	// versionFn returns the current session version (bumped when the panel
+	// password changes). Tokens minted under an older version are rejected,
+	// which logs out every other browser that still holds the old password.
+	constructor(secret, versionFn) {
 		this.secret = secret;
+		this.versionFn = versionFn || (() => 0);
 	}
 
 	sign(payload) {
@@ -40,6 +44,7 @@ class Sessions {
 		try {
 			const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
 			if (!payload.exp || Date.now() > payload.exp) return null;
+			if ((payload.v || 0) !== this.versionFn()) return null;
 			return payload;
 		} catch {
 			return null;
@@ -47,7 +52,7 @@ class Sessions {
 	}
 
 	create() {
-		return this.sign({ t: 'admin', exp: Date.now() + 1000 * 60 * 60 * 24 * 30 });
+		return this.sign({ t: 'admin', v: this.versionFn(), exp: Date.now() + 1000 * 60 * 60 * 24 * 30 });
 	}
 }
 

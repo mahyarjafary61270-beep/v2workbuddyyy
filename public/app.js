@@ -32,6 +32,7 @@ const icoSvg = (body, cls = '') => `<svg class="ico${cls ? ' ' + cls : ''}" view
 const STROKE = (d, w = 2) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const ICO = {
   play: icoSvg('<path d="M8 5.6v12.8a1 1 0 0 0 1.53.85l10.1-6.4a1 1 0 0 0 0-1.7L9.53 4.75A1 1 0 0 0 8 5.6Z" fill="currentColor"/>'),
+  shuffle: icoSvg(STROKE('M16 4h4v4', 1.9) + STROKE('M4 20 20 4', 1.9) + STROKE('M16 20h4v-4', 1.9) + STROKE('M4 4l4.5 4.5', 1.9) + STROKE('M14.5 14.5 20 20', 1.9)),
   plus: icoSvg(STROKE('M12 5.5v13M5.5 12h13', 2.2)),
   queue: icoSvg(STROKE('M4 7h11M4 12h11M4 17h6') + STROKE('M17.6 13.4v6.6M14.3 16.7h6.6', 2)),
   list: icoSvg(STROKE('M4 6h11M4 11h8M4 16h5') + STROKE('M19.4 4.6v9.1a2.6 2.6 0 1 1-2-2.52', 2)),
@@ -1223,35 +1224,104 @@ $('#radio-add').addEventListener('click', () => withPending($('#radio-add'), asy
 }));
 
 /* ─────────────────────────── playlists ─────────────────────────── */
+// A Spotify playlist is ONE library card: its tracks are never stored, only
+// fetched from Spotify when the card is played (see POST /playlists/:id/play).
+function plIsSpotify(p) { return !!(p && p.spotify && p.spotify.link); }
+function plCount(p) {
+  if (plIsSpotify(p)) return p.spotify.total != null ? p.spotify.total : (p.items || []).length;
+  return (p.items || []).length;
+}
+function plKindLabel(p) {
+  if (!plIsSpotify(p)) return 'پلی‌لیست شخصی';
+  return p.spotify.kind === 'album' ? 'آلبوم اسپاتیفای' : (p.spotify.kind === 'track' ? 'آهنگ اسپاتیفای' : 'پلی‌لیست اسپاتیفای');
+}
+function plCountText(p) {
+  const n = plCount(p);
+  if (!plIsSpotify(p)) return fa(n) + ' آهنگ';
+  const more = p.spotify.totalCapped || n >= 100 ? '+' : '';
+  const kind = p.spotify.kind === 'album' ? 'آلبوم' : (p.spotify.kind === 'track' ? 'آهنگ' : 'پلی‌لیست');
+  return fa(n) + more + ' آهنگ · ' + kind + ' اسپاتیفای';
+}
+function plCoverHtml(p, cls) {
+  const sp = plIsSpotify(p);
+  const img = (sp && p.spotify.cover) || ((p.items || []).find((x) => x && x.cover) || {}).cover;
+  if (img) return `<span class="${cls}"><img src="${esc(img)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/assets/logo.png'"></span>`;
+  return `<span class="${cls} ${sp ? 'is-sp' : 'is-pl'}">${sp ? BRAND.spotify : ICO.list}</span>`;
+}
 function renderPlaylists() {
   const st = S.state;
   if (!st) return;
   const pls = st.playlists || [];
+  const cnt = $('#pl-count');
+  if (cnt) cnt.textContent = fa(pls.length);
   setHTML($('#pl-list'), pls.length
-    ? pls.map((p) => `<li data-pl="${p.id}" class="${S.activePlaylist === p.id ? 'active' : ''}">
-        <span class="grow pl-list-name">${esc(p.name)}</span>
-        <span class="sub">${fa((p.items || []).length)} آهنگ</span>
-        <button class="btn btn-ghost btn-xs ico-btn" data-plplay="${p.id}" title="پخش پلی‌لیست" aria-label="پخش پلی‌لیست">${ICO.play}</button>
-        <button class="btn btn-ghost btn-xs ico-btn danger" data-pldel="${p.id}" title="حذف پلی‌لیست" aria-label="حذف پلی‌لیست">${ICO.x}</button>
-      </li>`).join('')
-    : `<li class="empty empty-lg"><span class="empty-ico">${ICO.list}</span><b>پلی‌لیستی نداری</b><span class="empty-sub">از فرم بالا یکی بساز تا آهنگ‌هایت را جمع کنی.</span></li>`);
+    ? pls.map((p) => {
+        const sp = plIsSpotify(p);
+        return `<li data-pl="${esc(p.id)}" class="pl-row${S.activePlaylist === p.id ? ' active' : ''}">
+          ${plCoverHtml(p, 'pl-row-cover')}
+          <span class="grow pl-row-text">
+            <span class="pl-row-name">${esc(p.name)}</span>
+            <span class="pl-row-sub">${sp ? `<i class="pl-sp-dot" aria-hidden="true">${BRAND.spotify}</i>` : ''}${esc(plCountText(p))}</span>
+          </span>
+          <span class="pl-row-acts">
+            <button class="btn btn-ghost btn-xs ico-btn" data-plplay="${esc(p.id)}" title="پخش پلی‌لیست" aria-label="پخش پلی‌لیست">${ICO.play}</button>
+            <button class="btn btn-ghost btn-xs ico-btn danger" data-pldel="${esc(p.id)}" title="حذف پلی‌لیست" aria-label="حذف پلی‌لیست">${ICO.x}</button>
+          </span>
+        </li>`;
+      }).join('')
+    : `<li class="empty empty-lg"><span class="empty-ico">${ICO.list}</span><b>پلی‌لیستی نداری</b><span class="empty-sub">از بالا یکی بساز یا لینک اسپاتیفای را اضافه کن.</span></li>`);
   renderPlaylistDetail();
 }
 function renderPlaylistDetail() {
   const pl = ((S.state && S.state.playlists) || []).find((p) => p.id === S.activePlaylist);
-  setHTML($('#pl-detail-title'), pl ? ICO.list + '<span>' + esc(pl.name) + '</span>' : 'یک پلی‌لیست را انتخاب کن');
-  $('#pl-add-row').hidden = !pl;
+  const hero = $('#pl-hero');
   const ul = $('#pl-items');
+  if (!hero || !ul) return;
   if (!pl) {
-    setHTML(ul, `<li class="empty empty-lg"><span class="empty-ico">${ICO.list}</span><b>هنوز پلی‌لیستی باز نکردی</b><span class="empty-sub">از ستون کنار یک پلی‌لیست را انتخاب کن یا یکی بساز تا آهنگ‌هایش اینجا بیاید.</span></li>`);
+    setHTML(hero, `<div class="pl-empty">
+      <span class="pl-empty-ico">${ICO.list}</span>
+      <b>پلی‌لیست‌هایت اینجا جمع می‌شوند</b>
+      <span class="empty-sub">از ستون کنار یکی را انتخاب کن، پلی‌لیست بساز یا لینک اسپاتیفای را اضافه کن — آهنگ‌های پلی‌لیست اسپاتیفای موقع پخش خودکار خوانده می‌شوند.</span>
+    </div>`);
+    ul.hidden = true;
+    setHTML(ul, '');
     return;
   }
+  const sp = plIsSpotify(pl);
   const items = Array.isArray(pl.items) ? pl.items : [];
+  const artist = sp && pl.spotify.artist ? `<span class="pl-hero-artist">${esc(pl.spotify.artist)}</span>` : '';
+  setHTML(hero, `
+    <div class="pl-hero-inner">
+      ${plCoverHtml(pl, 'pl-hero-cover')}
+      <div class="pl-hero-meta">
+        <div class="pl-hero-kicker">${sp ? BRAND.spotify : ICO.list}<span>${plKindLabel(pl)}</span></div>
+        <h2 class="pl-hero-title">${esc(pl.name)}</h2>
+        <div class="pl-hero-sub">${artist}<span class="pl-hero-count">${ICO.headphones}${esc(plCountText(pl))}</span></div>
+        <div class="pl-hero-actions">
+          <button class="btn btn-primary" type="button" data-plhero-play="${esc(pl.id)}">${ICO.play}<span>پخش همه</span></button>
+          <button class="btn btn-ghost" type="button" data-plhero-shuffle="${esc(pl.id)}">${ICO.shuffle}<span>پخش تصادفی</span></button>
+          ${sp ? `<a class="btn btn-ghost" href="${esc(pl.spotify.link)}" target="_blank" rel="noopener">${ICO.external}<span>باز کردن در اسپاتیفای</span></a>` : ''}
+        </div>
+      </div>
+    </div>
+    ${sp ? `<p class="pl-sp-note"><span class="pl-sp-mark" aria-hidden="true">${BRAND.spotify}</span><span>آهنگ‌های این پلی‌لیست ذخیره نمی‌شوند؛ وقتی «پخش همه» را بزنی NOVA فهرست را همان لحظه از اسپاتیفای می‌خواند و یکی‌یکی پخش می‌کند.</span></p>` : ''}
+    ${sp && !items.length ? `<div class="pl-sp-steps">
+      <div class="pl-sp-step"><span class="pl-sp-step-ico">${ICO.link}</span><b>فقط یک کارت تمیز</b><span>از لینک فقط نام، کاور و تعداد آهنگ‌ها نگه داشته می‌شود، نه صدها ردیف.</span></div>
+      <div class="pl-sp-step"><span class="pl-sp-step-ico">${ICO.play}</span><b>پخش زنده</b><span>با زدن «پخش همه» فهرست همان لحظه از اسپاتیفای خوانده و پخش می‌شود.</span></div>
+      <div class="pl-sp-step"><span class="pl-sp-step-ico">${ICO.queue}</span><b>صف خودکار</b><span>آهنگ‌های بعدی خودکار به صف اضافه می‌شوند و بدون وقفه پخش می‌شوند.</span></div>
+    </div>` : ''}`);
+  if (sp && !items.length) {
+    // lazy Spotify playlist: nothing to list until it is played
+    ul.hidden = true;
+    setHTML(ul, '');
+    return;
+  }
+  ul.hidden = false;
   setHTML(ul, items.length
     ? items.map((it, i) => `
       <li>
         <span class="idx">${fa(i + 1)}</span>
-        <img src="${esc(coverOf(it))}" onerror="this.src='/assets/logo.png'">
+        <img src="${esc(coverOf(it))}" onerror="this.src='/assets/logo.png'" alt="">
         <div class="grow"><div class="t">${esc(it.title)}</div>${it.artist ? `<div class="sub">${esc(it.artist)}</div>` : ''}</div>
         <div class="acts">
           <button class="btn btn-ghost btn-xs ico-btn" data-itplay="${i}" title="پخش" aria-label="پخش">${ICO.play}</button>
@@ -1259,7 +1329,12 @@ function renderPlaylistDetail() {
           <button class="btn btn-ghost btn-xs ico-btn danger" data-itdel="${i}" title="حذف از پلی‌لیست" aria-label="حذف">${ICO.x}</button>
         </div>
       </li>`).join('')
-    : `<li class="empty empty-lg"><span class="empty-ico">${ICO.list}</span><b>این پلی‌لیست خالی است</b><span class="empty-sub">از تب جستجو آهنگ اضافه کن یا از اسپاتیفای ایمپورت بگیر.</span></li>`);
+    : `<li class="empty empty-lg"><span class="empty-ico">${ICO.list}</span><b>این پلی‌لیست خالی است</b><span class="empty-sub">از تب جستجو آهنگ اضافه کن تا اینجا بیاید.</span></li>`);
+}
+async function playPlaylist(id, shuffle) {
+  await api('/playlists/' + encodeURIComponent(id) + '/play', { method: 'POST', body: shuffle ? { shuffle: true } : {} });
+  toast(shuffle ? 'پخش تصادفی شروع شد' : 'پلی‌لیست در حال پخش است');
+  refreshState(true);
 }
 $('#pl-list').addEventListener('click', async (e) => {
   const play = e.target.closest('[data-plplay]');
@@ -1267,17 +1342,26 @@ $('#pl-list').addEventListener('click', async (e) => {
   const li = e.target.closest('[data-pl]');
   try {
     if (play) {
-      await api('/playlists/' + play.dataset.plplay + '/play', { method: 'POST' });
-      toast('پلی‌لیست در حال پخش ▶');
-      refreshState(true);
+      toast('در حال آماده‌سازی پلی‌لیست…');
+      await playPlaylist(play.dataset.plplay, false);
     } else if (del) {
-      await api('/playlists/' + del.dataset.pldel, { method: 'DELETE' });
+      await api('/playlists/' + encodeURIComponent(del.dataset.pldel), { method: 'DELETE' });
       if (S.activePlaylist === del.dataset.pldel) S.activePlaylist = null;
+      toast('پلی‌لیست حذف شد');
       refreshState(true);
     } else if (li) {
       S.activePlaylist = li.dataset.pl;
       renderPlaylists();
     }
+  } catch (err) { toastErr(err); }
+});
+$('#pl-hero').addEventListener('click', async (e) => {
+  const play = e.target.closest('[data-plhero-play]');
+  const shuf = e.target.closest('[data-plhero-shuffle]');
+  if (!play && !shuf) return;
+  try {
+    toast('در حال آماده‌سازی پلی‌لیست…');
+    await playPlaylist((play || shuf).dataset.plheroPlay || (play || shuf).dataset.plheroShuffle, !!shuf);
   } catch (err) { toastErr(err); }
 });
 $('#pl-items').addEventListener('click', async (e) => {
@@ -1309,25 +1393,35 @@ $('#pl-add').addEventListener('click', () => withPending($('#pl-add'), async () 
   const name = $('#pl-name').value.trim();
   if (!name) return toast('نام پلی‌لیست را بنویس');
   try {
-    await api('/playlists', { method: 'POST', body: { name } });
+    const j = await api('/playlists', { method: 'POST', body: { name } });
     $('#pl-name').value = '';
+    if (j && j.playlist && j.playlist.id) S.activePlaylist = j.playlist.id;
     toast('پلی‌لیست ساخته شد');
     refreshState(true);
   } catch (err) { toastErr(err); }
 }));
-$('#pl-import').addEventListener('click', () => withPending($('#pl-import'), async () => {
-  const link = $('#pl-import-link').value.trim();
+async function addSpotifyPlaylist() {
+  const input = $('#pl-sp-link');
+  const link = input.value.trim();
   if (!link) return toast('لینک اسپاتیفای را بده');
-  toast('دارم از اسپاتیفای می‌خوانم…');
-  try {
-    const j = await api('/spotify', { method: 'POST', body: { link } });
-    if (!j || !j.items || !j.items.length) throw new Error('موردی پیدا نشد');
-    for (const it of j.items) await api('/playlists/' + S.activePlaylist + '/items', { method: 'POST', body: it });
-    toast(fa(j.items.length) + ' آهنگ به «' + (j.title || 'پلی‌لیست') + '» اضافه شد');
-    $('#pl-import-link').value = '';
-    refreshState(true);
-  } catch (err) { toastErr(err); }
+  if (!/open\.spotify\.com|spotify:/.test(link)) return toast('این لینک اسپاتیفای نیست');
+  toast('در حال خواندن اطلاعات از اسپاتیفای…');
+  const j = await api('/playlists/spotify', { method: 'POST', body: { link } });
+  input.value = '';
+  if (j && j.playlist && j.playlist.id) S.activePlaylist = j.playlist.id;
+  toast(j && j.existing ? 'این پلی‌لیست از قبل در کتابخانه‌ات هست' : 'پلی‌لیست اسپاتیفای اضافه شد');
+  refreshState(true);
+}
+$('#pl-sp-add').addEventListener('click', () => withPending($('#pl-sp-add'), async () => {
+  try { await addSpotifyPlaylist(); } catch (err) { toastErr(err); }
 }));
+$('#pl-sp-link').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  withPending($('#pl-sp-add'), async () => {
+    try { await addSpotifyPlaylist(); } catch (err) { toastErr(err); }
+  });
+});
 
 /* ── likes ── */
 function renderLikes() {

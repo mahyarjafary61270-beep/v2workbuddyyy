@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="/style.css?v=22">
+<link rel="stylesheet" href="/style.css?v=24">
 <script type="importmap">
 { "imports": { "three": "/vendor/three/build/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
 </script>
@@ -107,9 +107,14 @@
       <button class="tab" data-tab="settings">تنظیمات</button>
     </nav>
     <div class="topbar-actions">
-      <button class="tb-btn about-btn" id="about-btn" type="button" title="دربارهٔ NOVA">
-        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11.2v5.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.9" r="1.25" fill="currentColor"/></svg>
-        <span>درباره</span>
+      <button class="tb-btn about-btn" id="about-btn" type="button" title="دربارهٔ NOVA" aria-haspopup="dialog">
+        <span class="about-btn-orb" aria-hidden="true">
+          <svg class="ico about-btn-star" viewBox="0 0 24 24"><path d="M12 2.4c.5 5 2.6 7.1 7.6 7.6-5 .5-7.1 2.6-7.6 7.6-.5-5-2.6-7.1-7.6-7.6 5-.5 7.1-2.6 7.6-7.6Z" fill="currentColor"/><path d="M18.6 14.2c.22 2.2 1.15 3.13 3.4 3.35-2.25.22-3.18 1.15-3.4 3.35-.22-2.2-1.15-3.13-3.4-3.35 2.25-.22 3.18-1.15 3.4-3.35Z" fill="currentColor" opacity=".7"/></svg>
+        </span>
+        <span class="about-btn-text">
+          <b>NOVA</b>
+          <small>دربارهٔ ما</small>
+        </span>
       </button>
       <button class="tb-btn" id="logout-btn" type="button" title="خروج">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5h3.2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3.2M10 8l-4 4 4 4M6 12h9.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -296,30 +301,39 @@
     <!-- ── تب پلی‌لیست ── -->
     <div class="tab-page" data-page="playlists" hidden>
       <div class="pl-layout">
-        <div class="card pl-side">
-          <h3 class="card-title">پلی‌لیست‌های من</h3>
-          <div class="row2">
+        <aside class="card pl-side">
+          <header class="pl-side-head">
+            <h3 class="card-title">کتابخانهٔ من</h3>
+            <span class="chip" id="pl-count">۰</span>
+          </header>
+          <div class="pl-create">
             <input class="input" id="pl-name" placeholder="نام پلی‌لیست جدید">
-            <button class="btn btn-primary" id="pl-add">ساخت</button>
+            <button class="btn btn-primary btn-sm" id="pl-add">ساخت</button>
           </div>
-          <ul class="list" id="pl-list"></ul>
-          <h3 class="card-title" style="margin-top:18px">
-            <svg class="ico ico-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.1c-1.4-.9-7.6-4.7-9.3-8.4A5.1 5.1 0 0 1 12 6.6a5.1 5.1 0 0 1 9.3 5.1c-1.7 3.7-7.9 7.5-9.3 8.4Z" fill="currentColor"/></svg>
-            لایک‌شده‌ها
-          </h3>
-          <ul class="list" id="like-list"></ul>
-        </div>
-        <div class="card pl-main">
-          <h3 class="card-title" id="pl-detail-title">یک پلی‌لیست را انتخاب کن</h3>
-          <div class="row2" id="pl-add-row" hidden>
-            <input class="input ltr" id="pl-import-link" dir="ltr" placeholder="لینک اسپاتیفای برای ایمپورت…">
-            <button class="btn btn-ghost btn-sm" id="pl-import">
-              <svg class="ico brand brand-sp" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6" fill="currentColor"/><path class="cut-stroke" d="M7.2 9.5c3.3-1 6.9-.7 9.6 1.1M7.9 12.4c2.7-.8 5.5-.5 7.7 1M8.6 15c2.1-.6 4.3-.4 6.1.8" fill="none" stroke-width="1.65" stroke-linecap="round"/></svg>
-              <span>ایمپورت اسپاتیفای</span>
-            </button>
+          <div class="pl-sp-add-wrap">
+            <div class="pl-sp-add-head">
+              <span class="pl-sp-mark" aria-hidden="true"><svg class="ico brand brand-sp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6" fill="currentColor"/><path class="cut-stroke" d="M7.2 9.5c3.3-1 6.9-.7 9.6 1.1M7.9 12.4c2.7-.8 5.5-.5 7.7 1M8.6 15c2.1-.6 4.3-.4 6.1.8" fill="none" stroke-width="1.65" stroke-linecap="round"/></svg></span>
+              <span>افزودن از اسپاتیفای</span>
+            </div>
+            <div class="pl-sp-add-row">
+              <input class="input ltr" id="pl-sp-link" dir="ltr" placeholder="لینک پلی‌لیست، آلبوم یا آهنگ…">
+              <button class="btn btn-ghost btn-sm" id="pl-sp-add">افزودن</button>
+            </div>
+            <p class="hint">فقط یک کارت اضافه می‌شود؛ آهنگ‌ها موقع پخش خودکار از اسپاتیفای خوانده می‌شوند.</p>
           </div>
-          <ul class="list" id="pl-items"></ul>
-        </div>
+          <ul class="list pl-list" id="pl-list"></ul>
+          <div class="pl-likes-head">
+            <h3 class="card-title">
+              <svg class="ico ico-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.1c-1.4-.9-7.6-4.7-9.3-8.4A5.1 5.1 0 0 1 12 6.6a5.1 5.1 0 0 1 9.3 5.1c-1.7 3.7-7.9 7.5-9.3 8.4Z" fill="currentColor"/></svg>
+              لایک‌شده‌ها
+            </h3>
+          </div>
+          <ul class="list pl-likes" id="like-list"></ul>
+        </aside>
+        <section class="card pl-main" aria-label="جزئیات پلی‌لیست">
+          <div id="pl-hero" class="pl-hero"></div>
+          <ul class="list pl-tracks" id="pl-items"></ul>
+        </section>
       </div>
     </div>
 
@@ -425,7 +439,7 @@
         کافی است لینک — یا حتی فقط نام آهنگ — را بدهی؛ NOVA خودش از یوتیوب، ساندکلاد یا اسپاتیفای استریم مستقیم را پیدا می‌کند و روی سرور پخش می‌کند.
       </p>
       <div class="about-feats">
-        <div class="about-feat">
+        <div class="about-feat af-1">
           <span class="af-ico multi" aria-hidden="true">
             <svg class="ico brand brand-yt" viewBox="0 0 24 24"><path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5A2.7 2.7 0 0 0 2.4 7.2 28 28 0 0 0 2 12a28 28 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9A28 28 0 0 0 22 12a28 28 0 0 0-.4-4.8Z" fill="currentColor"/><path class="cut" d="M10 15.1V8.9l5.2 3.1Z"/></svg>
             <svg class="ico brand brand-sc" viewBox="0 0 24 24"><path d="M1.6 15.4v-2.2M3.3 16.2V10.8M5 16.8V8.9M6.7 17.1V7.7M8.4 17.2V7.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.9 17.2h8.6a3.1 3.1 0 0 0 .5-6.16 5.2 5.2 0 0 0-9.1-1.2v7.36Z" fill="currentColor"/></svg>
@@ -433,23 +447,35 @@
           </span>
           <div><b>سه منبع، یک کلیک</b><span>جستجو و پخش از یوتیوب، ساندکلاد و اسپاتیفای؛ لینک‌ها خودکار به استریم مستقیم تبدیل می‌شوند تا هیچ آهنگی بی‌صدا نماند.</span></div>
         </div>
-        <div class="about-feat">
+        <div class="about-feat af-2">
           <span class="af-ico" aria-hidden="true">
             <svg class="ico" viewBox="0 0 24 24"><path d="M4.5 9.5 16.5 5v4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="3.2" y="9.5" width="17.6" height="10.2" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.4" cy="14.6" r="2.1" fill="currentColor"/><path d="M13 13.2h5M13 16.2h3.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
           </span>
           <div><b>رادیوهای زنده</b><span>ایستگاه‌های آماده به‌همراه رادیوی شخصی؛ عنوان و کاور آهنگ در لحظه روی کارت‌ها، داک و قاب سه‌بعدی به‌روز می‌شوند.</span></div>
         </div>
-        <div class="about-feat">
+        <div class="about-feat af-3">
           <span class="af-ico" aria-hidden="true">
             <svg class="ico" viewBox="0 0 24 24"><path d="M4 6h11M4 11h8M4 16h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19.4 4.6v9.1a2.6 2.6 0 1 1-2-2.52" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </span>
-          <div><b>صف، پلی‌لیست و لایک</b><span>صف پخش هوشمند، پلی‌لیست‌های دلخواه، ایمپورت مستقیم از اسپاتیفای و لایک‌هایی که همیشه همراهت می‌مانند.</span></div>
+          <div><b>صف، پلی‌لیست و لایک</b><span>صف پخش هوشمند، پلی‌لیست‌های شخصی و لایک‌هایی که همیشه همراهت می‌مانند؛ همه‌چیز روی Volume دائمی ذخیره می‌شود.</span></div>
         </div>
-        <div class="about-feat">
+        <div class="about-feat af-4">
           <span class="af-ico" aria-hidden="true">
-            <svg class="ico" viewBox="0 0 24 24"><path d="M13.2 2.5 5.4 13.4h5.4L9.9 21.5l7.9-11h-5.5l.9-8Z" fill="currentColor"/></svg>
+            <svg class="ico brand brand-sp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6" fill="currentColor"/><path class="cut-stroke" d="M7.2 9.5c3.3-1 6.9-.7 9.6 1.1M7.9 12.4c2.7-.8 5.5-.5 7.7 1M8.6 15c2.1-.6 4.3-.4 6.1.8" fill="none" stroke-width="1.65" stroke-linecap="round"/></svg>
+          </span>
+          <div><b>پلی‌لیست اسپاتیفای، تمیز</b><span>لینک پلی‌لیست را بده تا فقط یک کارت با نام و کاور اضافه شود؛ آهنگ‌ها موقع پخش زنده از اسپاتیفای خوانده می‌شوند.</span></div>
+        </div>
+        <div class="about-feat af-5">
+          <span class="af-ico" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M4.2 5.6h15.6a1.6 1.6 0 0 1 1.6 1.6v8.2a1.6 1.6 0 0 1-1.6 1.6H10l-4.6 3.2v-3.2H4.2a1.6 1.6 0 0 1-1.6-1.6V7.2a1.6 1.6 0 0 1 1.6-1.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.2 9.6h9.6M7.2 12.8h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           </span>
           <div><b>کنترل از داخل چت</b><span>دستورهای فارسی داخل چت TeamSpeak: <code dir="ltr">!play</code> <code dir="ltr">!sc</code> <code dir="ltr">!radio</code> <code dir="ltr">!next</code> <code dir="ltr">!queue</code> و ده‌ها دستور دیگر.</span></div>
+        </div>
+        <div class="about-feat af-6">
+          <span class="af-ico" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4.6" width="16" height="6" rx="1.9" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="13.4" width="16" height="6" rx="1.9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="7.6" cy="7.6" r="1.15" fill="currentColor"/><circle cx="7.6" cy="16.4" r="1.15" fill="currentColor"/><path d="M11 7.6h5.4M11 16.4h5.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </span>
+          <div><b>میزبانی ساده</b><span>یک دیپلوی روی Railway با Docker؛ ویزارد چهارمرحله‌ای همه‌چیز را از مرورگر تنظیم می‌کند — بدون ویرایش فایل.</span></div>
         </div>
       </div>
       <div class="about-stack" aria-label="تکنولوژی‌ها">
@@ -470,7 +496,7 @@
 <script src="/nova-fx.js?v=15"></script>
 <script src="/nova-cursor.js?v=3"></script>
 <script src="/nova-polish.js?v=1"></script>
-<script src="/app.js?v=17"></script>
+<script src="/app.js?v=19"></script>
 <script type="module" src="/nova-background.js?v=2"></script>
 <script type="module" src="/nova-album.js?v=11"></script>
 </body>

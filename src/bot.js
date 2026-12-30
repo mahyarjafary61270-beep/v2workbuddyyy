@@ -189,10 +189,9 @@ class NovaBot {
 	}
 
 	// ── queue ──────────────────────────────────────────────────────
-	enqueue(item) {
-		if (!item || (!item.title && !item.url)) return;
-		const q = this.store.get('queue');
-		q.push({
+	normalizeQueueItem(item) {
+		if (!item || (!item.title && !item.url)) return null;
+		return {
 			id: item.id || ('q:' + crypto.randomBytes(4).toString('hex')),
 			title: String(item.title || urlTitle(item.url)).slice(0, 200),
 			artist: item.artist || '',
@@ -200,9 +199,27 @@ class NovaBot {
 			source: item.source || 'url',
 			cover: item.cover || null,
 			duration: item.duration || null,
-		});
+		};
+	}
+
+	enqueue(item) {
+		return this.enqueueMany([item]);
+	}
+
+	// one disk write + one SSE push for a whole batch (playlist / Spotify imports)
+	enqueueMany(items) {
+		const q = this.store.get('queue');
+		let added = 0;
+		for (const raw of items || []) {
+			const it = this.normalizeQueueItem(raw);
+			if (!it) continue;
+			q.push(it);
+			added++;
+		}
+		if (!added) return 0;
 		this.store.save();
 		this.broadcast({ type: 'queue' });
+		return added;
 	}
 
 	async advance() {
@@ -361,7 +378,7 @@ class NovaBot {
 			// playlist/album: play first, queue the rest
 			this.store.set('queue', []);
 			await this.resolveAndPlay(res.items[0], null);
-			for (const it of res.items.slice(1)) this.enqueue(it);
+			this.enqueueMany(res.items.slice(1));
 			await this.reply(who.target, who.clid, '📻 «' + res.title + '» با ' + res.items.length + ' آهنگ شروع شد و بقیه در صف هستند.');
 			return;
 		}

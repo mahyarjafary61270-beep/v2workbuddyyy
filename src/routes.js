@@ -173,7 +173,7 @@ function buildRoutes(ctx) {
 				store.set('queue', []);
 				const ok = await bot.resolveAndPlay(resource.items[0], null);
 				if (!ok) return res.status(502).json({ error: bot.lastError || 'play failed' });
-				for (const it of resource.items.slice(1)) bot.enqueue(it);
+				bot.enqueueMany(resource.items.slice(1));
 				return res.json({ ok: true, playlist: resource.title, count: resource.items.length });
 			}
 			// search results / pasted links: keep the metadata the client already has,
@@ -281,11 +281,21 @@ function buildRoutes(ctx) {
 				return res.json({ results });
 			}
 			if (tab === 'spotify') {
-				const token = await media.spotifyToken();
-				const j = await fetch('https://api.spotify.com/v1/search?type=track&limit=12&q=' + encodeURIComponent(q), {
+				let token;
+				try {
+					token = await media.spotifyToken();
+				} catch {
+					return res.status(503).json({
+						error: 'جستجوی اسپاتیفای به کلید API نیاز دارد؛ SPOTIFY_CLIENT_ID و SPOTIFY_CLIENT_SECRET را تنظیم کن (لینک‌های اسپاتیفای بدون کلید هم پخش می‌شوند)',
+						results: [],
+					});
+				}
+				const spRes = await fetch('https://api.spotify.com/v1/search?type=track&limit=12&q=' + encodeURIComponent(q), {
 					headers: { Authorization: 'Bearer ' + token },
 					signal: AbortSignal.timeout(10000),
-				}).then((x) => x.json());
+				});
+				if (!spRes.ok) throw new Error('spotify search ' + spRes.status);
+				const j = await spRes.json();
 				const results = (j.tracks && j.tracks.items || []).map((t) => ({
 					id: 'spotify:' + t.id,
 					title: t.name,
@@ -337,12 +347,45 @@ function buildRoutes(ctx) {
 
 	// playlists
 	r.post('/playlists', (req, res) => {
-		const name = String((req.body || {}).name || '').trim();
-		if (!name) return res.status(400).json({ error: 'no name' });
-		const pl = store.get('playlists');
-		pl.push({ id: 'pl_' + crypto.randomBytes(4).toString('hex'), name, items: [] });
+		const name = String((req.body || {}).name || '').trim().slice(0, 120);
+		if (!name) return res.status(400).json({ error: 'نام پلی‌لیست را بنویس' });
+		const pl = { id: 'pl_' + crypto.randomBytes(4).toString('hex'), name, items: [] };
+		store.get('playlists').push(pl);
 		store.save();
-		res.json({ ok: true });
+		broadcast({ type: 'playlists' });
+		res.json({ ok: true, playlist: pl });
+	});
+
+	// A Spotify playlist/album/track added from a link is stored as ONE library
+	// entry with metadata only (name, cover, count). Its tracks are fetched
+	// lazily on play, so adding it stays fast and nova.json stays small.
+	r.post('/playlists/spotify', async (req, res) => {
+		const link = String((req.body || {}).link || '').trim();
+		const parsed = media.parseSpotifyLink(link);
+		if (!parsed) return res.status(422).json({ error: 'لینک اسپاتیفای معتبر نیست' });
+		const pls = store.get('playlists');
+		const dup = pls.find((p) => p.spotify && p.spotify.id === parsed.id && p.spotify.kind === parsed.type);
+		if (dup) return res.json({ ok: true, existing: true, playlist: dup });
+		let meta = null;
+		try { meta = await media.spotifyMeta(link); } catch {}
+		const pl = {
+			id: 'pl_' + crypto.randomBytes(4).toString('hex'),
+			name: String((meta && meta.title) || 'پلی‌لیست اسپاتیفای').slice(0, 120),
+			items: [],
+			spotify: {
+				link,
+				kind: parsed.type,
+				id: parsed.id,
+				artist: (meta && meta.artist) || '',
+				cover: (meta && meta.cover) || null,
+				total: meta && meta.total != null ? meta.total : null,
+				totalCapped: !!(meta && meta.totalCapped),
+			},
+		};
+		pls.push(pl);
+		store.save();
+		broadcast({ type: 'playlists' });
+		res.json({ ok: true, playlist: pl });
 	});
 	r.delete('/playlists/:id', (req, res) => {
 		store.set('playlists', store.get('playlists').filter((p) => p.id !== req.params.id));
@@ -367,12 +410,36 @@ function buildRoutes(ctx) {
 	});
 	r.post('/playlists/:id/play', async (req, res) => {
 		const pl = store.get('playlists').find((p) => p.id === req.params.id);
-		if (!pl || !pl.items.length) return res.status(404).json({ error: 'empty' });
+		if (!pl) return res.status(404).json({ error: 'پلی‌لیست پیدا نشد' });
+		const shuffle = !!(req.body || {}).shuffle;
+		let items = Array.isArray(pl.items) ? pl.items.slice() : [];
+		if (pl.spotify && pl.spotify.link) {
+			try {
+				const resource = await media.spotifyResource(pl.spotify.link);
+				if (resource && resource.items && resource.items.length) {
+					if (resource.cover && !pl.spotify.cover) pl.spotify.cover = resource.cover;
+					if (resource.total != null && pl.spotify.total == null) pl.spotify.total = resource.total;
+					// manual items stay first; Spotify tracks follow (no duplicates)
+					const seen = new Set(items.map((x) => x.id));
+					for (const it of resource.items) if (!seen.has(it.id)) items.push(it);
+					store.save();
+				}
+			} catch (e) {
+				if (!items.length) return res.status(502).json({ error: 'اسپاتیفای الان در دسترس نیست' });
+			}
+		}
+		if (!items.length) return res.status(404).json({ error: 'پلی‌لیست خالی است' });
+		if (shuffle) {
+			for (let i = items.length - 1; i > 0; i--) {
+				const j = crypto.randomInt(i + 1);
+				[items[i], items[j]] = [items[j], items[i]];
+			}
+		}
 		store.set('queue', []);
-		const ok = await bot.resolveAndPlay(pl.items[0], null);
-		if (!ok) return res.status(502).json({ error: bot.lastError || 'play failed' });
-		for (const it of pl.items.slice(1)) bot.enqueue(it);
-		res.json({ ok: true, count: pl.items.length });
+		const ok = await bot.resolveAndPlay(items[0], null);
+		if (!ok) return res.status(502).json({ error: bot.lastError || 'پخش ناموفق بود' });
+		bot.enqueueMany(items.slice(1));
+		res.json({ ok: true, count: items.length });
 	});
 
 	// radios

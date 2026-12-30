@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="/style.css?v=24">
+<link rel="stylesheet" href="/style.css?v=25">
 <script type="importmap">
 { "imports": { "three": "/vendor/three/build/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
 </script>
@@ -105,9 +105,8 @@
       <button class="tab" data-tab="radio">رادیو</button>
       <button class="tab" data-tab="playlists">پلی‌لیست</button>
       <button class="tab" data-tab="settings">تنظیمات</button>
-    </nav>
-    <div class="topbar-actions">
-      <button class="tb-btn about-btn" id="about-btn" type="button" title="دربارهٔ NOVA" aria-haspopup="dialog">
+      <span class="tabs-sep" aria-hidden="true"></span>
+      <button class="about-btn" id="about-btn" type="button" title="دربارهٔ NOVA" aria-haspopup="dialog">
         <span class="about-btn-orb" aria-hidden="true">
           <svg class="ico about-btn-star" viewBox="0 0 24 24"><path d="M12 2.4c.5 5 2.6 7.1 7.6 7.6-5 .5-7.1 2.6-7.6 7.6-.5-5-2.6-7.1-7.6-7.6 5-.5 7.1-2.6 7.6-7.6Z" fill="currentColor"/><path d="M18.6 14.2c.22 2.2 1.15 3.13 3.4 3.35-2.25.22-3.18 1.15-3.4 3.35-.22-2.2-1.15-3.13-3.4-3.35 2.25-.22 3.18-1.15 3.4-3.35Z" fill="currentColor" opacity=".7"/></svg>
         </span>
@@ -116,6 +115,8 @@
           <small>دربارهٔ ما</small>
         </span>
       </button>
+    </nav>
+    <div class="topbar-actions">
       <button class="tb-btn" id="logout-btn" type="button" title="خروج">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5h3.2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3.2M10 8l-4 4 4 4M6 12h9.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>خروج</span>

@@ -23,22 +23,24 @@
   --red: #ff5d6c;
   --amber: #f5b342;
 
-  /* glass system — one recipe shared by every surface */
-  --glass-blur: 24px;
-  --glass-sat: 150%;
-  --glass-dim: .64;                      /* dims the backdrop behind the glass so text stays readable */
-  --glass-tint: rgba(255, 255, 255, .05);
-  --glass-a: rgba(17, 31, 24, .50);
-  --glass-b: rgba(7, 14, 11, .44);
-  --glass-edge: rgba(168, 255, 208, .13);
-  --glass-edge-hi: rgba(168, 255, 208, .26);
-  --glass-line: rgba(150, 255, 195, .075);
-  --glass-well: rgba(2, 7, 5, .46);      /* recessed areas: inputs, terminal, rows */
-  --glass-inner: inset 0 1px 0 rgba(255, 255, 255, .075);
-  --glass-shadow: 0 26px 60px -34px rgba(0, 0, 0, .9), 0 8px 24px -18px rgba(0, 0, 0, .7);
-  --glass-glow: 0 0 46px -26px color-mix(in srgb, var(--accent) 55%, transparent);
-  --line: rgba(150, 255, 195, .10);
-  --line-strong: rgba(150, 255, 195, .22);
+  /* glass system — one recipe shared by every surface.
+     Cards are deliberately light and neutral: the wave background stays visible
+     through them and green is kept for accents/active states only. */
+  --glass-blur: 28px;
+  --glass-sat: 140%;
+  --glass-dim: .54;                      /* dims the backdrop behind the glass so text stays readable */
+  --glass-tint: rgba(255, 255, 255, .04);
+  --glass-a: rgba(14, 24, 19, .32);
+  --glass-b: rgba(4, 9, 7, .22);
+  --glass-edge: rgba(255, 255, 255, .10);
+  --glass-edge-hi: rgba(255, 255, 255, .18);
+  --glass-line: rgba(255, 255, 255, .07);
+  --glass-well: rgba(2, 7, 5, .44);      /* recessed areas: inputs, terminal, rows */
+  --glass-inner: inset 0 1px 0 rgba(255, 255, 255, .07);
+  --glass-shadow: 0 26px 60px -36px rgba(0, 0, 0, .88), 0 8px 24px -18px rgba(0, 0, 0, .65);
+  --glass-glow: 0 0 44px -30px color-mix(in srgb, var(--accent) 42%, transparent);
+  --line: rgba(255, 255, 255, .085);
+  --line-strong: rgba(255, 255, 255, .17);
 
   /* radii */
   --r-xs: 8px; --r-sm: 11px; --r-md: 14px; --r-lg: 18px; --r-xl: 22px; --r-2xl: 28px; --r-pill: 999px;
@@ -178,7 +180,7 @@ html.nc-on [contenteditable=""] { cursor: text !important; }
 .session-panel::after,
 .stats-band::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
-  background: radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 58%);
+  background: radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--accent) 3.5%, transparent), transparent 58%);
   opacity: .9;
 }
 .card > *, .session-panel > *, .stats-band > * { position: relative; z-index: 1; }
@@ -339,6 +341,7 @@ textarea.input { resize: vertical; min-height: 90px; }
   --glass-a: rgba(14, 26, 21, .52);
   --glass-b: rgba(7, 13, 10, .44);
   --glass-blur: 26px;
+  --glass-dim: .62;
   position: sticky; top: 10px; z-index: 30;
   display: flex; align-items: center; gap: 14px;
   width: var(--shell-w); margin: 10px auto 0; padding: 7px 12px 7px 14px;
@@ -404,15 +407,15 @@ main.main { width: var(--shell-w); margin: 0 auto; padding: 16px 0 0; flex: 1 0 
 .stats-band::before,
 .console-card::before {
   content: ''; position: absolute; inset: 0 0 auto 0; height: 1px; border-radius: inherit;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 38%, rgba(190, 255, 220, .45)), transparent);
-  opacity: .62; pointer-events: none; z-index: 2;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 26%, rgba(255, 255, 255, .34)), transparent);
+  opacity: .5; pointer-events: none; z-index: 2;
 }
 .card:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--accent) 22%, var(--glass-edge));
+  border-color: rgba(255, 255, 255, .17);
   box-shadow: var(--glass-shadow), var(--glass-glow), var(--glass-inner);
 }
-.card:hover::before { opacity: 1; }
+.card:hover::before { opacity: .85; }
 .card-title { margin: 0; font-size: var(--fs-md); color: #fff; font-weight: 700; letter-spacing: .2px; display: flex; align-items: center; gap: 8px; }
 .card-title::before { content: ''; width: 3px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent); }
 .card-title.sub { margin-top: 12px; }
@@ -483,33 +486,31 @@ main.main { width: var(--shell-w); margin: 0 auto; padding: 16px 0 0; flex: 1 0 
 
 /* ── hero player: the dominant glass centrepiece ── */
 .player-card {
-  --glass-a: rgba(20, 36, 28, .50);
-  --glass-b: rgba(7, 14, 11, .42);
   overflow: hidden; padding: 24px 30px; border-radius: var(--r-2xl);
   background-image:
-    radial-gradient(120% 150% at 100% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 56%),
+    radial-gradient(120% 150% at 100% 0%, color-mix(in srgb, var(--accent) 4%, transparent), transparent 56%),
     linear-gradient(180deg, var(--glass-tint), rgba(255, 255, 255, 0) 42%),
     linear-gradient(160deg, var(--glass-a), var(--glass-b));
 }
-.player-card::before { opacity: .72; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 62%, transparent), transparent); }
+.player-card::before { opacity: .5; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 40%, transparent), transparent); }
 .player-aura {
   position: absolute; top: -60%; right: -6%; width: 640px; height: 640px; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
-  filter: blur(42px); opacity: .42; transition: background .9s ease;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
+  filter: blur(42px); opacity: .3; transition: background .9s ease;
 }
 .now-playing { position: relative; z-index: 1; display: flex; align-items: center; gap: 36px; }
 
 .album-stage { position: relative; flex: none; width: 236px; height: 236px; }
 .album-glow {
   position: absolute; inset: -22%; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 38%, transparent), transparent 68%);
-  filter: blur(30px); opacity: .3; transition: background .9s ease, opacity .6s ease;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 28%, transparent), transparent 68%);
+  filter: blur(30px); opacity: .26; transition: background .9s ease, opacity .6s ease;
 }
 /* the halo only breathes while music is actually playing */
-body.is-playing .album-glow { animation: breathe 4.6s ease-in-out infinite; opacity: .42; }
+body.is-playing .album-glow { animation: breathe 4.6s ease-in-out infinite; opacity: .36; }
 .album-stage::before {
   content: ''; position: absolute; inset: -1px; border-radius: 27px; pointer-events: none; z-index: 3;
-  border: 1px solid rgba(168, 255, 208, .18);
+  border: 1px solid rgba(255, 255, 255, .14);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .45), 0 26px 50px -28px rgba(0, 0, 0, .9);
 }
 .album-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 26px; z-index: 2; }
@@ -691,11 +692,11 @@ body.q-dragging * { cursor: grabbing !important; }
 /* empty queue fills the whole queue card as an elegant placeholder */
 .queue-card .list > .empty.queue-empty {
   flex: 1 1 auto; flex-direction: column; gap: 7px; padding: 24px 18px;
-  border-color: color-mix(in srgb, var(--accent) 14%, transparent) !important;
-  background: radial-gradient(60% 60% at 50% 45%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 75%) !important;
+  border-color: rgba(255, 255, 255, .09) !important;
+  background: radial-gradient(60% 60% at 50% 45%, color-mix(in srgb, var(--accent) 3%, transparent), transparent 75%) !important;
   transition: none;
 }
-.queue-card .list > .empty.queue-empty:hover { transform: none; border-color: color-mix(in srgb, var(--accent) 22%, transparent) !important; }
+.queue-card .list > .empty.queue-empty:hover { transform: none; border-color: rgba(255, 255, 255, .14) !important; }
 .queue-card .empty.queue-empty .empty-ico { width: 46px; height: 46px; }
 
 /* ── loading skeletons (shown while the first state snapshot / a search is in flight) ── */
@@ -757,29 +758,27 @@ body.q-dragging * { cursor: grabbing !important; }
 
 /* ── session rail: bot state · server info · listeners (one cohesive glass panel) ── */
 .session-panel {
-  --glass-a: rgba(16, 30, 23, .48);
-  --glass-b: rgba(7, 13, 10, .42);
   position: relative;
   display: flex; flex-direction: column; min-width: 0; overflow: hidden;
   border-radius: var(--r-xl);
   transition: transform .45s var(--ease), border-color .45s var(--ease), box-shadow .45s var(--ease);
 }
 .session-panel::after {
-  background: radial-gradient(90% 110% at 100% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 58%);
+  background: radial-gradient(90% 110% at 100% 0%, color-mix(in srgb, var(--accent) 4%, transparent), transparent 58%);
   transition: opacity .6s ease;
 }
 /* when the bot is online the panel gets a slightly warmer ambient light */
 .session-panel:has(#st-dot.on)::after {
   background:
-    radial-gradient(90% 110% at 100% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 58%),
-    radial-gradient(60% 70% at 0% 100%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 70%);
+    radial-gradient(90% 110% at 100% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 58%),
+    radial-gradient(60% 70% at 0% 100%, color-mix(in srgb, var(--accent) 4%, transparent), transparent 70%);
 }
 /* while the bot is dialling in, the same ambient light warms up in amber */
 .session-panel:has(#st-dot.mid)::after {
-  background: radial-gradient(90% 110% at 100% 0%, rgba(245, 179, 66, .09), transparent 58%);
+  background: radial-gradient(90% 110% at 100% 0%, rgba(245, 179, 66, .07), transparent 58%);
 }
-.session-panel:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 22%, var(--glass-edge)); box-shadow: var(--glass-shadow), var(--glass-glow), var(--glass-inner); }
-.session-panel:hover::before { opacity: 1; }
+.session-panel:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .17); box-shadow: var(--glass-shadow), var(--glass-glow), var(--glass-inner); }
+.session-panel:hover::before { opacity: .85; }
 .session-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 16px; }
 .session-state { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
 .session-state .dot { margin-top: 7px; flex: none; }
@@ -813,13 +812,11 @@ body.q-dragging * { cursor: grabbing !important; }
 
 /* ── stats band: one glass telemetry strip with large figures ── */
 .stats-band {
-  --glass-a: rgba(15, 28, 22, .46);
-  --glass-b: rgba(7, 13, 10, .38);
   position: relative;
   display: flex; align-items: stretch; overflow: hidden;
   border-radius: var(--r-xl);
   background-image:
-    radial-gradient(80% 140% at 0% 50%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 60%),
+    radial-gradient(80% 140% at 0% 50%, color-mix(in srgb, var(--accent) 3%, transparent), transparent 60%),
     linear-gradient(180deg, var(--glass-tint), rgba(255, 255, 255, 0) 45%),
     linear-gradient(90deg, var(--glass-a), var(--glass-b) 55%, var(--glass-a));
   box-shadow: 0 22px 52px -38px rgba(0, 0, 0, .9), var(--glass-inner);
@@ -847,16 +844,13 @@ body.q-dragging * { cursor: grabbing !important; }
 
 /* ── console: independent collapsible glass terminal ── */
 .console-card {
-  --glass-a: rgba(9, 18, 14, .54);
-  --glass-b: rgba(4, 9, 7, .48);
-  --glass-blur: 20px;
   position: relative;
   overflow: hidden; border-radius: var(--r-lg);
   box-shadow: 0 20px 48px -36px rgba(0, 0, 0, .9), var(--glass-inner);
   transition: border-color .35s var(--ease), box-shadow .35s var(--ease);
 }
-.console-card::before { opacity: .4; }
-.console-card:hover, .console-card.open { border-color: color-mix(in srgb, var(--accent) 22%, var(--glass-edge)); }
+.console-card::before { opacity: .3; }
+.console-card:hover, .console-card.open { border-color: rgba(255, 255, 255, .16); }
 .console-card.open { box-shadow: 0 24px 54px -36px rgba(0, 0, 0, .92), var(--glass-glow), var(--glass-inner); }
 .console-head {
   position: relative; overflow: hidden; isolation: isolate;
@@ -1407,6 +1401,7 @@ body.q-dragging * { cursor: grabbing !important; }
   --glass-b: rgba(6, 12, 9, .54);
   --glass-blur: 28px;
   --glass-sat: 160%;
+  --glass-dim: .6;
   position: sticky; bottom: 12px; z-index: 40;
   width: var(--shell-w); margin: 12px auto 14px;
   border-radius: var(--r-lg); border-color: rgba(168, 255, 208, .16);

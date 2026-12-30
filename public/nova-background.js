@@ -154,7 +154,9 @@ function mount(host) {
     economical = !!(connection && connection.saveData)
       || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 2)
       || (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2);
-    fps = economical || downgraded ? 20 : 30;
+    // Reduced-motion gets a softer, slower wave rather than a frozen frame:
+    // no mouse parallax or audio response, and a lower render rate.
+    fps = economical || downgraded ? 20 : reduced.matches ? 24 : 30;
     const cap = economical || downgraded ? 0.75 : mobile ? 1 : 1.25;
     // Cap total framebuffer area too, including large desktop monitors.
     const ratio = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(2200000 / (width * height)));
@@ -198,8 +200,11 @@ function mount(host) {
   }
 
   function render(dt) {
-    if (!reduced.matches) {
-      phase += dt * 0.75; // Official count += 0.1 at 60 Hz was ~6 units/s.
+    const soft = reduced.matches;
+    // Keep the wave alive under prefers-reduced-motion at ~1/3 speed; the
+    // effect still moves, but without parallax or audio-driven intensity.
+    phase += dt * (soft ? 0.24 : 0.75); // Official count += 0.1 at 60 Hz was ~6 units/s.
+    if (!soft) {
       readAudio(dt);
       const ease = 1 - Math.exp(-dt * 2.0);
       camera.position.x += (pointer.x * 55 - camera.position.x) * ease;
@@ -227,7 +232,7 @@ function mount(host) {
     material.uniforms.audioEnergy.value = energy;
     renderer.render(scene, camera);
     frames++;
-    host.dataset.state = reduced.matches ? 'static' : 'running';
+    host.dataset.state = 'running';
   }
 
   function canRender() { return !disposed && !lost && !pageHidden && !document.hidden; }
@@ -251,9 +256,7 @@ function mount(host) {
   }
   function start() {
     if (!canRender() || raf) return;
-    if (reduced.matches) {
-      try { render(0); } catch { dispose(); host.dataset.state = 'unavailable'; }
-    } else raf = requestAnimationFrame(tick);
+    raf = requestAnimationFrame(tick);
   }
   function dispose() {
     if (disposed) return;
@@ -277,14 +280,15 @@ function mount(host) {
         pixelRatio: renderer.getPixelRatio(), frames, phase, energy,
         camera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
         analyserAttached: !!analyser, mobile, economical, downgraded,
-        drawCalls: renderer.info.render.calls, reducedMotion: reduced.matches };
+        drawCalls: renderer.info.render.calls, reducedMotion: reduced.matches,
+        motionScale: reduced.matches ? 0.24 : 0.75 };
     },
   };
   window.NovaBG = api;
   listen(window, 'resize', resize, { passive: true });
   listen(coarse, 'change', resize);
   if (connection) listen(connection, 'change', resize);
-  listen(reduced, 'change', () => { pointer.x = pointer.y = 0; stop(); start(); });
+  listen(reduced, 'change', () => { pointer.x = pointer.y = 0; stop(); resize(); });
   listen(document, 'pointermove', event => {
     if (mobile || reduced.matches || event.isPrimary === false || event.pointerType === 'touch') return;
     pointer.x = Math.max(-1, Math.min(1, event.clientX / width * 2 - 1));

@@ -126,11 +126,19 @@ if (!process.argv.includes('--preview')) {
     e.document.hidden = false; e.document.fire('visibilitychange'); e.step();
     assert.equal(e.queue.size, 1); assert.ok(e.api.getStats().phase - before.phase < 0.03);
   });
-  test('reduced motion draws once; preference changes do not spawn extra loops', () => {
-    const e = environment({ reduced: true }); assert.equal(e.api.getStats().state, 'static'); assert.equal(e.queue.size, 0);
-    e.advance(); assert.equal(e.api.getStats().frames, 1);
-    e.reduced.matches = false; e.reduced.fire('change'); e.advance(); assert.equal(e.queue.size, 1);
-    e.reduced.matches = true; e.reduced.fire('change'); assert.equal(e.queue.size, 0); assert.equal(e.api.getStats().energy, 0);
+  test('reduced motion keeps a slow wave at 24 fps; no parallax or audio response', () => {
+    const e = environment({ reduced: true }); e.step(1000 / 24);
+    assert.equal(e.api.getStats().state, 'running'); assert.equal(e.queue.size, 1);
+    e.advance(29, 1000 / 24); assert.equal(e.api.getStats().frames, 30);
+    const soft = e.api.getStats(); assert.equal(soft.fps, 24); assert.equal(soft.motionScale, 0.24);
+    assert.ok(soft.phase > 0.2 && soft.phase < 0.4);
+    e.document.fire('pointermove', { clientX: 1440, clientY: 0, pointerType: 'mouse', isPrimary: true });
+    const node = { frequencyBinCount: 32, getByteFrequencyData(b) { b.fill(255); } };
+    e.api.setAnalyser(node); e.api.setPlaying(true); e.advance(30, 1000 / 24);
+    const s = e.api.getStats(); assert.equal(s.camera.x, 0); assert.equal(s.energy, 0);
+    e.reduced.matches = false; e.reduced.fire('change'); e.advance();
+    assert.equal(e.queue.size, 1); assert.equal(e.api.getStats().fps, 30); assert.equal(e.api.getStats().motionScale, 0.75);
+    e.reduced.matches = true; e.reduced.fire('change'); assert.equal(e.queue.size, 1); assert.equal(e.api.getStats().fps, 24);
   });
   test('analyzer is opt-in, read-only, smoothed, gated on playback and detaches safely', () => {
     const e = environment(); let reads = 0;
@@ -182,7 +190,7 @@ if (!process.argv.includes('--preview')) {
     const css = fs.readFileSync(path.join(root, 'public/style.css'), 'utf8');
     assert.equal((html.match(/id="nova-background"/g) || []).length, 1);
     assert.ok(html.indexOf('id="nova-background"') < html.indexOf('id="view-login"'));
-    assert.match(html, /type="module" src="\/nova-background.js\?v=1"/);
+    assert.match(html, /type="module" src="\/nova-background.js\?v=2"/);
     assert.match(css, /#nova-background \{[^}]*z-index: -1; pointer-events: none;/s);
   });
 } else {
@@ -201,9 +209,9 @@ async function browserChecks() {
   const bg = window.NovaBG, canvas = document.querySelector('#nova-background canvas');
   check('Shared background initialized with WebGL', bg && canvas && bg.getStats().drawCalls === 1);
   if (bg) {
-    const s = bg.getStats(); check('30 fps target, viewport-appropriate density and capped DPR', s.points === (s.mobile ? 1152 : 2500) && s.fps === 30 && s.pixelRatio <= 1.25, JSON.stringify(s));
+    const s = bg.getStats();     check('Viewport-appropriate density, frame cap and DPR', s.points === (s.mobile ? 1152 : 2500) && s.fps === (s.reducedMotion ? 24 : 30) && s.pixelRatio <= 1.25, JSON.stringify(s));
     const frames = s.frames; await wait(1000); const advanced = bg.getStats().frames - frames;
-    check(s.reducedMotion ? 'Reduced motion remains static' : 'Wave animates within frame budget', s.reducedMotion ? advanced === 0 : advanced > 0 && advanced <= 32, 'frames over 1s=' + advanced);
+    check('Wave animates within frame budget (including reduced motion)', advanced > 0 && advanced <= (s.reducedMotion ? 26 : 32), 'frames over 1s=' + advanced);
     const wrapper = document.getElementById('nova-background');
     check('UI background cannot intercept clicks', getComputedStyle(wrapper).pointerEvents === 'none');
     const tabs = [...document.querySelectorAll('#tabs .tab')];
@@ -231,7 +239,7 @@ async function browserChecks() {
     const commands = await fetch('/__commands').then(r => r.json());
     check('Dock still proxies the existing pause API', commands.some(c => c.action === 'pause'));
     const gl = canvas.getContext('webgl2');
-    if (gl && !s.reducedMotion) {
+    if (gl) {
       // Observe the actual point draw synchronously, before the browser clears
       // a preserveDrawingBuffer:false frame. Never change production rendering.
       const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
